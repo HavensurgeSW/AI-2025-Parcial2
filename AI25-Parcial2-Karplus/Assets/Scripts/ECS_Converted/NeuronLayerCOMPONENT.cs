@@ -25,8 +25,7 @@ public class NeuronLayerCOMPONENT : ECSComponent
     }
 
     public NeuronLayerCOMPONENT(float[] outputs, int inputsCount, int neuronsCount, float bias, float p)
-    {
-  
+    {  
         this.outputs = outputs;
         this.inputsCount = inputsCount;
         this.bias = bias;
