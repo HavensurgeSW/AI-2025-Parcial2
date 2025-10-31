@@ -24,14 +24,13 @@ public class NeuronLayerCOMPONENT : ECSComponent
         get { return outputs.Length; }
     }
 
-    public NeuronLayerCOMPONENT(Neuron[] neurons,float[] outputs, int inputsCount, int neuronsCount, float bias, float p)
+    public NeuronLayerCOMPONENT(float[] outputs, int inputsCount, int neuronsCount, float bias, float p)
     {
-        this.neurons = neurons;
+  
         this.outputs = outputs;
         this.inputsCount = inputsCount;
         this.bias = bias;
         this.p = p;
-
 
         SetNeuronsCount(neuronsCount);
     }

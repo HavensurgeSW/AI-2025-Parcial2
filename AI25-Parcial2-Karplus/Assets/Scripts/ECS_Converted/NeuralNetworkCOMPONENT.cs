@@ -3,7 +3,7 @@ using UnityEngine;
 
 public class NeuralNetworkCOMPONENT : ECSComponent
 {
-    List<NeuronLayer> layers = new List<NeuronLayer>();
+    List<NeuronLayerCOMPONENT> layers = new List<NeuronLayerCOMPONENT>();
     int totalWeightsCount = 0;
     int inputsCount = 0;
     
@@ -12,8 +12,10 @@ public class NeuralNetworkCOMPONENT : ECSComponent
         get { return inputsCount; }
     }
     
-    public NeuralNetworkCOMPONENT()
+    public NeuralNetworkCOMPONENT(List<NeuronLayerCOMPONENT> layers, int totalWeightsCount, int inputsCount)
     {
-    
+        this.layers = layers;
+        this.totalWeightsCount = totalWeightsCount;
+        this.inputsCount = inputsCount;
     }    
 }

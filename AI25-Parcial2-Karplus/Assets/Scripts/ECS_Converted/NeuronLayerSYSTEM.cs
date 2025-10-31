@@ -30,20 +30,7 @@ public class NeuronLayerSYSTEM : ECSSystem
 
     protected override void PostExecute(float deltaTime)
     {
-    } 
-
-    void SetNeuronsCount(int neuronsCount)
-    {
-        NeuralComponents[0].neurons = new Neuron[neuronsCount];
-
-        for (int i = 0; i < neurons.Length; i++)
-        {
-            neurons[i] = new Neuron(inputsCount + 1, bias, p);
-            totalWeights += inputsCount + 1;
-        }
-
-        outputs = new float[neurons.Length];
-    }
+    }  
 
     public int SetWeights(float[] weights, int fromId)
     {
