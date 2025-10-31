@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 public class ECSEntity
 {
@@ -16,6 +17,7 @@ public class ECSEntity
     {
         ID = EntityID.GetNew();
         componentsType = new List<Type>();
+        Debug.Log("ECSEntity created");
     }
 
     public uint GetID() => ID;

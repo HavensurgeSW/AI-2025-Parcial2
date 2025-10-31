@@ -1,0 +1,23 @@
+CHABON{
+  ECS_Entity
+}
+
+HERVIBORO : CHABON{
+  FSM
+  NEURALNETWORK Brain1[2,3,4...] : ECS_Component
+    NeuronLayer: ECS_Component       
+  Genome : ECS_Component
+}
+
+GameManager{
+  ECSManager.ExecuteSystems
+  GeneticAlgorithm (Epoch, crossovers, etc)
+}
+
+
+sigmoide clampea 01
+elites al reves (sorted list)
+epoch: siempre pares
+Ruleta de seleccion: no le importa si el padre es repertido
+No se resetean los fitness de las elites
+Weight counts: hace inputs +1
