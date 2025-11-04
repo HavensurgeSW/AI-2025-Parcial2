@@ -15,7 +15,7 @@ public class BackgroundManager : MonoBehaviour
         get
         {
             if (instance == null)
-                instance = FindObjectOfType<BackgroundManager>();
+                instance = FindFirstObjectByType<BackgroundManager>();
 
             return instance;
         }

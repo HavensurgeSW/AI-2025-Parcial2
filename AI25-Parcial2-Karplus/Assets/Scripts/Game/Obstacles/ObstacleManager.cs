@@ -18,7 +18,7 @@ public class ObstacleManager : MonoBehaviour
         get
         {
             if (instance == null)
-                instance = FindObjectOfType<ObstacleManager>();
+                instance = FindFirstObjectByType<ObstacleManager>();
 
             return instance;
         }

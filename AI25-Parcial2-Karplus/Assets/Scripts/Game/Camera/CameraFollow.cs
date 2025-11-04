@@ -11,7 +11,7 @@ public class CameraFollow : MonoBehaviour
         get
         {
             if (instance == null)
-                instance = FindObjectOfType<CameraFollow>();
+                instance = FindFirstObjectByType<CameraFollow>();
 
             return instance;
         }

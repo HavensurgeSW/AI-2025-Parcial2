@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
+using System.IO;
 
 public class PopulationManager : MonoBehaviour
 {
@@ -25,6 +26,8 @@ public class PopulationManager : MonoBehaviour
     List<NeuralNetwork> brains = new List<NeuralNetwork>();
 
     bool isRunning = false;
+
+    int SAVE_GENERATION_EVERY = 30;
 
     public int generation
     {
@@ -109,7 +112,7 @@ public class PopulationManager : MonoBehaviour
         get
         {
             if (instance == null)
-                instance = FindObjectOfType<PopulationManager>();
+                instance = FindFirstObjectByType<PopulationManager>();
 
             return instance;
         }
@@ -232,6 +235,7 @@ public class PopulationManager : MonoBehaviour
 
         population.AddRange(newGenomes);
 
+        // apply new genomes to brains and agents
         for (int i = 0; i < PopulationCount; i++)
         {
             NeuralNetwork brain = brains[i];
@@ -239,6 +243,27 @@ public class PopulationManager : MonoBehaviour
             populationGOs[i].SetBrain(newGenomes[i], brain);
         }
 
+        // Save entire population + brain metadata every 30 generations
+        if (generation % SAVE_GENERATION_EVERY == 0)
+        {
+            string dir = Path.Combine(Application.persistentDataPath, "genetic_saves");
+            string path = Path.Combine(dir, $"population_gen_{generation}.json");
+
+            GeneticSaveData data = GeneticSaveLoad.FromPopulation(
+                population.ToArray(),
+                brains,
+                generation,
+                EliteCount,
+                MutationChance,
+                MutationRate,
+                OutputsCount,
+                Bias,
+                Sigmoid
+            );
+
+            GeneticSaveLoad.Save(path, data);
+            Debug.Log($"Saved population to {path}");
+        }
     }
 
     private void FixedUpdate()
@@ -289,4 +314,55 @@ public class PopulationManager : MonoBehaviour
         brains.Clear();
     }
 
+    // Add this method to PopulationManager (merge into the class). It uses the new loader to replace current population.
+    public bool LoadSavedPopulation(string filename)
+    {
+        string dir = Path.Combine(Application.persistentDataPath, "genetic_saves");
+        string path = Path.Combine(dir, filename);
+
+        if (!GeneticSaveLoad.LoadPopulation(
+            path,
+            out Genome[] loadedGenomes,
+            out List<NeuralNetwork> loadedBrains,
+            out GeneticSaveData meta,
+            InputsCount,
+            HiddenLayers,
+            NeuronsCountPerHL,
+            OutputsCount,
+            Bias,
+            Sigmoid))
+        {
+            Debug.LogError($"Failed to load saved population: {path}");
+            return false;
+        }
+
+        // Destroy current agents and replace with loaded ones
+        DestroyAgents();
+
+        // Ensure PopulationCount matches or use loaded size (choose preferred behavior).
+        int spawnCount = Mathf.Min(PopulationCount, loadedGenomes.Length);
+        // if you want to adopt saved population size: uncomment the next line
+        // PopulationCount = loadedGenomes.Length;
+
+        for (int i = 0; i < spawnCount; i++)
+        {
+            Genome g = loadedGenomes[i];
+            NeuralNetwork brain = loadedBrains[i];
+
+            population.Add(g);
+            brains.Add(brain);
+            populationGOs.Add(CreateBird(g, brain));
+        }
+
+        // restore generation and fitness metadata if present
+        if (meta != null)
+        {
+            generation = meta.generation;
+            bestFitness = meta.bestFitness;
+            avgFitness = meta.averageFitness;
+        }
+
+        Debug.Log($"Loaded population from {path} (spawned {spawnCount} agents).");
+        return true;
+    }
 }
