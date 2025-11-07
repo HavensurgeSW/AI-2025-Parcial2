@@ -32,6 +32,9 @@ namespace KarplusParcial1.RTSElements
         public FSM<State, Flags> herbivoreFSM;
         #endregion
         #region GEN-AL
+        float fitness = 0;
+
+        float[] inputs;
         public Genome moveTargetGenome;
         public NeuralNetwork moveTargetBrain;
         #endregion
@@ -40,14 +43,24 @@ namespace KarplusParcial1.RTSElements
         {
             SetPosition(new Vector2Int(0,0));
             
-            //herbivoreFSM = new FSM<State, Flags>(State.MoveToTarget);
+            herbivoreFSM = new FSM<State, Flags>(State.MoveToTarget);
             //herbivoreFSM.AddState<HerbivoreIdle>(State.Idle);
-            //herbivoreFSM.AddState<HerbivoreMovingState>(State.MoveToTarget, onTickParameters: () => new object[] { pos, Time.deltaTime }, onEnterParameters: () => new object[] { graphPos, targetPos, GV });
+            herbivoreFSM.AddState<HerbMoveToTarget>(State.MoveToTarget, onTickParameters: () => new object[] {moveTargetBrain, moveTargetGenome, inputs, fitness}, onEnterParameters: () => new object[] { graphPos, targetPos, GV });
             //herbivoreFSM.AddState<HerbivoreEatingState>(State.Eating, onTickParameters: () => new object[] { pos, Time.deltaTime }, onEnterParameters: () => new object[] { graphPos, targetPos, GV });
             //herbivoreFSM.AddState<HerbivoreFleeingState>(State.Fleeing, onTickParameters: () => new object[] { pos, Time.deltaTime }, onEnterParameters: () => new object[] { graphPos, targetPos, GV });
         }
+
+        public void SetMoveBrain(Genome g, NeuralNetwork n) {
+            moveTargetBrain = n;
+            moveTargetGenome = g;
+            inputs = new float[n.InputsCount];
+            OnReset();
+        }
         public void OnDestroy()
         {
+        }
+        public void OnReset() {
+            fitness = 1;
         }
         public void SetPosition(Vector2Int pos) 
         { 

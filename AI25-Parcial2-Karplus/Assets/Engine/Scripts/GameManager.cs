@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using System.Linq;
 
 using KarplusParcial1.Graph;
 using KarplusParcial1.RTSElements;
@@ -17,15 +18,14 @@ namespace KarplusParcial1.Management
     {
         public Vector2IntGraph<Node<Vector2Int>> graph;
         public GraphView GV;
-
-
+        FoodManager FM = new FoodManager();
 
         //EX GRAPH VIEW STUFF
             // Para evitar tener que hacer finds, me guardo los SpriteRenderers
-            private Dictionary<Vector2Int, SpriteRenderer> tileRenderers = new Dictionary<Vector2Int, SpriteRenderer>(capacity: 0);
+            private Dictionary<Vector2Int, MeshRenderer> tileRenderers = new Dictionary<Vector2Int, MeshRenderer>(capacity: 0);
             public Dictionary<Vector2Int, Vector2Int> nearestMineLookup = new Dictionary<Vector2Int, Vector2Int>();
             float tileSpacing = 1.0f;
-            public bool wrapWorld = true;
+            public bool wrapWorld = false;
 
 
         public float TileSpacing { get { return tileSpacing; } }
@@ -46,9 +46,12 @@ namespace KarplusParcial1.Management
             GV = new GraphView(); 
             GV.graph = graph;
             GV.mapSize = mapDimensions;
+            GV.AssignFoodManager(FM);
             //GV.ColorWithTerrain();
             InstantiateTiles();
             AdjustCameraToGrid();
+            ColorWithVoronoi();
+            ColorFoods();
 
             SpawnHerbivore();
             //SpawnCaravan();
@@ -56,16 +59,15 @@ namespace KarplusParcial1.Management
 
         private void Update()
         {
-            //if (voronoiNeedsUpdate)
-            //{
-            //    voronoiNeedsUpdate = false;
-            //    if (GV != null)
-            //    {
-            //        ColorWithVoronoi();
-            //        OverlayRoads();
-            //        ColorMines();
-            //    }
-            //}
+            if (voronoiNeedsUpdate)
+            {
+                voronoiNeedsUpdate = false;
+                if (GV != null)
+                {
+                    ColorWithVoronoi();
+                    ColorFoods();
+                }
+            }
 
         }
 
@@ -100,11 +102,7 @@ namespace KarplusParcial1.Management
             {
                 h.herb.GV = GV;
             }
-        }
-
-
-
-    
+        }    
 
         public void InstantiateTiles()
         {
@@ -112,7 +110,7 @@ namespace KarplusParcial1.Management
             if (tilePrefab == null) { Debug.LogWarning("GraphView.InstantiateTiles: tilePrefab is null."); return; }
 
             tileRenderers.Clear();
-            tileRenderers = new Dictionary<Vector2Int, SpriteRenderer>(graph.nodes.Count);
+            tileRenderers = new Dictionary<Vector2Int, MeshRenderer>(graph.nodes.Count);
 
             foreach (var node in graph.nodes)
             {
@@ -121,10 +119,10 @@ namespace KarplusParcial1.Management
                 GameObject tile = Instantiate(tilePrefab, pos, Quaternion.identity, this.transform);
                 tile.name = $"Tile_{coord.x}_{coord.y}";
 
-                var sr = tile.GetComponent<SpriteRenderer>();
-                if (sr != null)
+                var mr = tile.GetComponent<MeshRenderer>();
+                if (mr != null)
                 {
-                    tileRenderers[coord] = sr;
+                    tileRenderers[coord] = mr;
                 }
             }
         }
@@ -151,141 +149,114 @@ namespace KarplusParcial1.Management
         }
         public void ColorWithVoronoi()
         {
-            //if (graph == null || graph.nodes == null) return;
-
-            //if (MM == null)
-            //{
-            //    nearestMineLookup.Clear();
-            //    return;
-            //}
-
-
-            //var sites = new List<Vector2Int>();
-            //foreach (var m in MM.Mines)
-            //{
-            //    if (m == null) continue;
-            //    if (m.isDepleted) continue;
-            //    sites.Add(m.Position);
-            //}
-
-            //if (sites.Count == 0)
-            //{
-            //    nearestMineLookup.Clear();
-            //    ColorMines();
-            //    return;
-            //}
-
-            //nearestMineLookup = Voronoi.ComputeNearestLookupByClipping(graph, sites, mapDimensions, wrapWorld);
-
-            //int width = Math.Max(1, mapDimensions.x);
-            //int height = Math.Max(1, mapDimensions.y);
-            //var blocked = new HashSet<Vector2Int>(graph.nodes.Count);
-            //foreach (var n in graph.nodes) if (n.IsBlocked()) blocked.Add(n.GetCoordinate());
-
-            //foreach (var node in graph.nodes)
-            //{
-            //    var coord = node.GetCoordinate();
-            //    if (blocked.Contains(coord)) continue;
-            //    if (nearestMineLookup.ContainsKey(coord)) continue;
-
-            //    long bestDistSq = long.MaxValue;
-            //    Vector2Int bestSite = new Vector2Int(-1, -1);
-            //    for (int i = 0; i < sites.Count; i++)
-            //    {
-            //        var s = sites[i];
-            //        int dx = WrappedDelta(coord.x, s.x, width, wrapWorld);
-            //        int dy = WrappedDelta(coord.y, s.y, height, wrapWorld);
-            //        long distSq = (long)dx * dx + (long)dy * dy;
-            //        if (distSq < bestDistSq)
-            //        {
-            //            bestDistSq = distSq;
-            //            bestSite = s;
-            //        }
-            //    }
-
-            //    if (bestSite.x != -1)
-            //        nearestMineLookup[coord] = bestSite;
-            //}
-
-            //foreach (var node in graph.nodes)
-            //{
-            //    var coord = node.GetCoordinate();
-            //    if (nearestMineLookup.TryGetValue(coord, out Vector2Int owner))
-            //    {
-            //        node.SetNearestMine(owner);
-            //    }
-            //    else
-            //    {
-            //        node.ClearNearestMine();
-            //    }
-            //}
-
-
-            //var mineColors = new Dictionary<Vector2Int, Color>();
-            //foreach (var s in sites)
-            //{
-            //    int key = (s.x * 73856093) ^ (s.y * 19349663);
-            //    int nonNeg = key & 0x7FFFFFFF;
-            //    float hue = (nonNeg % 360) / 360f;
-            //    mineColors[s] = Color.HSVToRGB(hue, 0.6f, 0.95f);
-            //}
-
-            //foreach (var node in graph.nodes)
-            //{
-            //    Vector2Int coord = node.GetCoordinate();
-            //    SpriteRenderer sr = null;
-            //    tileRenderers.TryGetValue(coord, out sr);
-
-            //    if (sr == null)
-            //    {
-            //        var child = transform.Find($"Tile_{coord.x}_{coord.y}");
-            //        if (child != null) sr = child.GetComponent<SpriteRenderer>();
-            //    }
-            //    if (sr == null) continue;
-
-
-            //    if (MM.GetMineAt(coord) != null)
-            //    {
-            //        sr.color = Color.yellow;
-            //        continue;
-            //    }
-
-            //    if (node.IsBlocked())
-            //    {
-            //        sr.color = Color.red;
-            //        continue;
-            //    }
-
-            //    if (nearestMineLookup.TryGetValue(coord, out Vector2Int ownerPos) && mineColors.TryGetValue(ownerPos, out Color c))
-            //    {
-            //        sr.color = c;
-            //        continue;
-            //    }
-
-            //    sr.color = Color.green;
-            //}
-        }
-        public void OverlayRoads()
-        {
             if (graph == null || graph.nodes == null) return;
+
+            // Usar FoodManager en vez de GoldMineManager
+            var sites = new List<Vector2Int>();
+            foreach (var f in FM.ActivePlants)
+            {
+                if (f == null) continue;
+                if (f.currentFood <= 0) continue; 
+                sites.Add(f.Position);
+            }
+
+            if (sites.Count == 0)
+            {
+                nearestMineLookup.Clear();
+                ColorFoods();
+                return;
+            }
+
+            nearestMineLookup = Voronoi.ComputeNearestLookupByClipping(graph, sites, mapDimensions, wrapWorld);
+
+            int width = Math.Max(1, mapDimensions.x);
+            int height = Math.Max(1, mapDimensions.y);
+            var blocked = new HashSet<Vector2Int>(graph.nodes.Count);
+            foreach (var n in graph.nodes) if (n.IsBlocked()) blocked.Add(n.GetCoordinate());
 
             foreach (var node in graph.nodes)
             {
-                if (!node.IsRoad()) continue;
-                Vector2Int coord = node.GetCoordinate();
-                if (tileRenderers.TryGetValue(coord, out var sr) && sr != null)
+                var coord = node.GetCoordinate();
+                if (blocked.Contains(coord)) continue;
+                if (nearestMineLookup.ContainsKey(coord)) continue;
+
+                long bestDistSq = long.MaxValue;
+                Vector2Int bestSite = new Vector2Int(-1, -1);
+                for (int i = 0; i < sites.Count; i++)
                 {
-                    sr.color = Color.grey;
+                    var s = sites[i];
+                    int dx = WrappedDelta(coord.x, s.x, width, wrapWorld);
+                    int dy = WrappedDelta(coord.y, s.y, height, wrapWorld);
+                    long distSq = (long)dx * dx + (long)dy * dy;
+                    if (distSq < bestDistSq)
+                    {
+                        bestDistSq = distSq;
+                        bestSite = s;
+                    }
+                }
+
+                if (bestSite.x != -1)
+                    nearestMineLookup[coord] = bestSite;
+            }
+
+            foreach (var node in graph.nodes)
+            {
+                var coord = node.GetCoordinate();
+                if (nearestMineLookup.TryGetValue(coord, out Vector2Int owner))
+                {
+                    node.SetNearestMine(owner);
                 }
                 else
                 {
-                    var child = transform.Find($"Tile_{coord.x}_{coord.y}");
-                    if (child == null) continue;
-                    var sr2 = child.GetComponent<SpriteRenderer>(); if (sr2 == null) continue;
-                    sr2.color = Color.grey;
+                    node.ClearNearestMine();
                 }
             }
+
+            var foodColors = new Dictionary<Vector2Int, Color>();
+            foreach (var s in sites)
+            {
+                int key = (s.x * 73856093) ^ (s.y * 19349663);
+                int nonNeg = key & 0x7FFFFFFF;
+                float hue = (nonNeg % 360) / 360f;
+                foodColors[s] = Color.HSVToRGB(hue, 0.6f, 0.95f);
+            }
+
+            foreach (var node in graph.nodes)
+            {
+                Vector2Int coord = node.GetCoordinate();
+                MeshRenderer sr = null;
+                tileRenderers.TryGetValue(coord, out sr);
+
+                if (sr == null)
+                {
+                    var child = transform.Find($"Tile_{coord.x}_{coord.y}");
+                    if (child != null) sr = child.GetComponent<MeshRenderer>();
+                }
+                if (sr == null) continue;
+
+                // Cambia MM.GetMineAt por FM.byPosition
+                if (FM.Plants.Any(f => f.Position == coord && f.currentFood > 0))
+                {
+                    sr.material.color = Color.green; // O el color que prefieras para comida
+                    continue;
+                }
+
+                if (node.IsBlocked())
+                {
+                    sr.material.color = Color.red;
+                    continue;
+                }
+
+                if (nearestMineLookup.TryGetValue(coord, out Vector2Int ownerPos) && foodColors.TryGetValue(ownerPos, out Color c))
+                {
+                    sr.material.color = c;
+                    continue;
+                }
+
+                sr.material.color = Color.white;
+            }
         }
+        
         public void SetSpacing(float s) { tileSpacing = s; }             
 
         private static int WrappedDelta(int a, int b, int size, bool wrap)
@@ -295,6 +266,18 @@ namespace KarplusParcial1.Management
             if (!wrap || size <= 0) return abs;
             int alt = size - abs;
             return Math.Min(abs, alt);
+        }
+        public void ColorFoods()
+        {
+            foreach (var node in graph.nodes)
+            {               
+                Vector2Int coord = node.GetCoordinate();
+                if (tileRenderers.TryGetValue(coord, out var sr) && sr != null)
+                {
+                    if (FM.Plants.Any(f => f.Position == coord && f.currentFood > 0))
+                        sr.material.color = Color.green;
+                }
+            }
         }
     }
 

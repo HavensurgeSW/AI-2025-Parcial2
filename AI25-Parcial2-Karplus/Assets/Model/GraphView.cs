@@ -9,35 +9,35 @@ namespace KarplusParcial1.Graph
 {
     public class GraphView
     {
-        public GoldMineManager mineManager = new GoldMineManager();     
+        public FoodManager foodManager = new FoodManager();
         float tileSpacing = 1.0f;
 
-        public Dictionary<Vector2Int, Vector2Int> nearestMineLookup = new Dictionary<Vector2Int, Vector2Int>();
+        public Dictionary<Vector2Int, Vector2Int> nearestFoodLookup = new Dictionary<Vector2Int, Vector2Int>();
         public bool wrapWorld = false;
         public Vector2Int mapSize = new Vector2Int(0, 0);
 
         // Para evitar tener que hacer finds, me guardo los SpriteRenderers
-        private Dictionary<Vector2Int, SpriteRenderer> tileRenderers = new Dictionary<Vector2Int, SpriteRenderer>(capacity: 0);
+        private Dictionary<Vector2Int, MeshRenderer> tileRenderers = new Dictionary<Vector2Int, MeshRenderer>(capacity: 0);
 
         public float TileSpacing { get { return tileSpacing; } }
 
         public Vector2IntGraph<Node<Vector2Int>> graph;
 
-        public bool TryGetNearestMineAt(Vector2Int coord, out Vector2Int mineCoordinate)
+        public bool TryGetNearestPlantAt(Vector2Int coord, out Vector2Int plantCoordinate)
         {
-            mineCoordinate = default;
-            if (nearestMineLookup != null && nearestMineLookup.TryGetValue(coord, out Vector2Int lookup))
+            plantCoordinate = default;
+            if (nearestFoodLookup != null && nearestFoodLookup.TryGetValue(coord, out Vector2Int lookup))
             {
-                mineCoordinate = lookup;
+                plantCoordinate = lookup;
                 return true;
             }
 
-            if (mineManager != null)
+            if (foodManager != null)
             {
-                var m = mineManager.FindNearest(coord);
+                var m = foodManager.FindNearest(coord);
                 if (m != null)
                 {
-                    mineCoordinate = m.Position;
+                    plantCoordinate = m.Position;
                     return true;
                 }
             }
@@ -50,9 +50,8 @@ namespace KarplusParcial1.Graph
             if (graph == null || graph.nodes == null) return null;
             return graph.nodes.Find(n => n.GetCoordinate().Equals(coord));
         }
-
-        public void AssignMineManager(GoldMineManager gmm) {
-            mineManager = gmm;
+        public void AssignFoodManager(FoodManager fm) {
+            foodManager = fm;
         }
 
     }

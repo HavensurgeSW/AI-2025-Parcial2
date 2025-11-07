@@ -5,19 +5,23 @@ public class HerbMoveToTarget : State
 {
     public override BehaviourActions GetOnTickBehaviours(params object[] parameters)
     {
-        BehaviourActions behaviourActions = new BehaviourActions();
 
         NeuralNetwork brain = parameters[0] as NeuralNetwork;
         Genome genome = parameters[1] as Genome;
+        float[] inputs = new float[brain.InputsCount];
+        inputs = (float[])parameters[2];
+        int fitness = (int)parameters[3];
 
-        behaviourActions.AddMainThreadableBehaviour(0, () =>
+
+        BehaviourActions behaviourActions = new BehaviourActions();
+        behaviourActions.AddMultiThreadableBehaviour(0, () =>
         {
-
+            
         });
 
         behaviourActions.SetTransitionBehaviour(() =>
         {
-
+            
         });
 
         return behaviourActions;

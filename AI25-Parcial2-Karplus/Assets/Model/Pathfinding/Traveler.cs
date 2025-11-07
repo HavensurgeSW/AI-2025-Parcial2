@@ -35,23 +35,23 @@ namespace KarplusParcial1.Pathfinding
             return false;
         }
 
-        public bool TryGetNearestMine(GraphView gv, Vector2Int coord, out Vector2Int mineCoordinate)
-        {
-            mineCoordinate = default;
-            if (gv == null) return false;
+        //public bool TryGetNearestMine(GraphView gv, Vector2Int coord, out Vector2Int mineCoordinate)
+        //{
+        //    mineCoordinate = default;
+        //    if (gv == null) return false;
 
-            if (gv.nearestMineLookup != null && gv.nearestMineLookup.TryGetValue(coord, out Vector2Int lookup))
-            {
-                mineCoordinate = lookup;
-                return true;
-            }
-            if (gv.TryGetNearestMineAt(coord, out Vector2Int fromGV))
-            {
-                mineCoordinate = fromGV;
-                return true;
-            }
+        //    if (gv.nearestMineLookup != null && gv.nearestMineLookup.TryGetValue(coord, out Vector2Int lookup))
+        //    {
+        //        mineCoordinate = lookup;
+        //        return true;
+        //    }
+        //    if (gv.TryGetNearestMineAt(coord, out Vector2Int fromGV))
+        //    {
+        //        mineCoordinate = fromGV;
+        //        return true;
+        //    }
 
-            return false;
-        }
+        //    return false;
+        //}
     }
 }

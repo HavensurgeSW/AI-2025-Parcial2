@@ -57,21 +57,21 @@ namespace KarplusParcial1.RTSElements
             minerFsm.AddState<MinerMovingState>(State.MoveToTarget, onTickParameters: () => new object[] { pos, Time.deltaTime }, onEnterParameters: () => new object[] { graphPos, targetPos, GV });
             minerFsm.AddState<MinerMoveToTown>(State.MoveToTown, onTickParameters: () => new object[] { pos, Time.deltaTime, wasAlarmed }, onEnterParameters: () => new object[] { graphPos, home, GV });
 
-            minerFsm.AddState<MinerMiningState>(State.Mining, onTickParameters: () => new object[] {
-            (GV != null && GV.mineManager != null) ? GV.mineManager.GetMineAt(new Vector2Int(graphPos.GetCoordinate().x, graphPos.GetCoordinate().y)) : null,
-            miningRate, inventoryData, this}, onEnterParameters: () => new object[] { GV.mineManager.GetMineAt(new Vector2Int(graphPos.GetCoordinate().x, graphPos.GetCoordinate().y)) });
+            //minerFsm.AddState<MinerMiningState>(State.Mining, onTickParameters: () => new object[] {
+            ////(GV != null && GV.mineManager != null) ? GV.mineManager.GetMineAt(new Vector2Int(graphPos.GetCoordinate().x, graphPos.GetCoordinate().y)) : null,
+            ////miningRate, inventoryData, this}, onEnterParameters: () => new object[] { GV.mineManager.GetMineAt(new Vector2Int(graphPos.GetCoordinate().x, graphPos.GetCoordinate().y)) });
 
-            minerFsm.AddState<MinerDepositingState>(State.Depositing, onTickParameters: () => new object[] { townhall, inventoryData }, null, onExitParameters: () => new object[] { this });
+            ////minerFsm.AddState<MinerDepositingState>(State.Depositing, onTickParameters: () => new object[] { townhall, inventoryData }, null, onExitParameters: () => new object[] { this });
 
-            minerFsm.SetTransition(State.Idle, Flags.OnSpawned, State.MoveToTarget);
-            minerFsm.SetTransition(State.MoveToTarget, Flags.OnTargetReach, State.Mining);
-            minerFsm.SetTransition(State.Mining, Flags.OnInventoryFull, State.MoveToTown);
-            minerFsm.SetTransition(State.Mining, Flags.OnMineDepleted, State.MoveToTarget);
-            minerFsm.SetTransition(State.MoveToTown, Flags.OnTargetReach, State.Depositing);
-            minerFsm.SetTransition(State.Depositing, Flags.OnInventoryEmpty, State.MoveToTarget);
+            //minerFsm.SetTransition(State.Idle, Flags.OnSpawned, State.MoveToTarget);
+            //minerFsm.SetTransition(State.MoveToTarget, Flags.OnTargetReach, State.Mining);
+            //minerFsm.SetTransition(State.Mining, Flags.OnInventoryFull, State.MoveToTown);
+            //minerFsm.SetTransition(State.Mining, Flags.OnMineDepleted, State.MoveToTarget);
+            //minerFsm.SetTransition(State.MoveToTown, Flags.OnTargetReach, State.Depositing);
+            //minerFsm.SetTransition(State.Depositing, Flags.OnInventoryEmpty, State.MoveToTarget);
 
-            AlarmManager.OnAlarmRaised += HandleAlarmRaised;
-            AlarmManager.OnAlarmCleared += HandleAlarmCleared;
+            //AlarmManager.OnAlarmRaised += HandleAlarmRaised;
+            //AlarmManager.OnAlarmCleared += HandleAlarmCleared;
         }
 
         public void OnDestroy()
@@ -96,14 +96,14 @@ namespace KarplusParcial1.RTSElements
         }
         public void SetTargetToClosestMine()
         {
-            var origin = graphPos.GetCoordinate();
-            var nearest = GV.mineManager.FindNearest(new Vector2Int(origin.x, origin.y));
-            if (nearest == null)
-            {
-                return;
-            }
+            //var origin = graphPos.GetCoordinate();
+            //var nearest = GV.mineManager.FindNearest(new Vector2Int(origin.x, origin.y));
+            //if (nearest == null)
+            //{
+            //    return;
+            //}
 
-            targetPos.SetCoordinate(nearest.Position);
+            //targetPos.SetCoordinate(nearest.Position);
         }
     }
 

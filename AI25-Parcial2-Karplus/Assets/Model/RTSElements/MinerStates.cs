@@ -38,35 +38,36 @@ namespace KarplusParcial1.FSM.States
             BehaviourActions behaviourActions = new BehaviourActions();
             behaviourActions.AddMainThreadableBehaviour(0, () =>
             {
-                Node<Vector2Int> graphNode = null;
+                //    Node<Vector2Int> graphNode = null;
 
-                if (GV != null && GV.graph != null && GV.graph.nodes != null)
-                {
-                    graphNode = GV.graph.nodes.Find(n => n.GetCoordinate().Equals(startNode.GetCoordinate()));
-                }
+                //    if (GV != null && GV.graph != null && GV.graph.nodes != null)
+                //    {
+                //        graphNode = GV.graph.nodes.Find(n => n.GetCoordinate().Equals(startNode.GetCoordinate()));
+                //    }
 
-                if (graphNode != null)
-                {
-                    if (traveler.TryGetNearestMine(graphNode, out Vector2Int mineCoord))
-                    {
-                        destination.SetCoordinate(mineCoord);
-                    }
-                }
-                else
-                {
-                    if (GV != null && GV.mineManager != null)
-                    {
-                        var nearestMine = GV.mineManager.FindNearest(startNode.GetCoordinate());
-                        if (nearestMine != null)
-                            destination.SetCoordinate(nearestMine.Position);
-                    }
-                }
+                //    if (graphNode != null)
+                //    {
+                //        if (traveler.TryGetNearestMine(graphNode, out Vector2Int mineCoord))
+                //        {
+                //            destination.SetCoordinate(mineCoord);
+                //        }
+                //    }
+                //    else
+                //    {
+                //        if (GV != null && GV.mineManager != null)
+                //        {
+                //            var nearestMine = GV.mineManager.FindNearest(startNode.GetCoordinate());
+                //            if (nearestMine != null)
+                //                destination.SetCoordinate(nearestMine.Position);
+                //        }
+                //    }
 
-                path = traveler.FindPath(startNode, destination, GV);
-                if (path == null) path = new List<Node<Vector2Int>>();
-                currentPathIndex = 0;
-                snapTimer = 0f;
+                //    path = traveler.FindPath(startNode, destination, GV);
+                //    if (path == null) path = new List<Node<Vector2Int>>();
+                //    currentPathIndex = 0;
+                //    snapTimer = 0f;
             });
+           
             return behaviourActions;
         }
 

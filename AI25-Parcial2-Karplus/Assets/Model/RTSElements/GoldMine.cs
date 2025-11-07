@@ -41,6 +41,10 @@ namespace KarplusParcial1.RTSElements
             {
                 activeMinerCount = 0;
                 OnDepleted?.Invoke(this);
+            }if (currentGold <= 0)
+            {
+                activeMinerCount = 0;
+                OnDepleted?.Invoke(this);
             }
             return mined;
         }
