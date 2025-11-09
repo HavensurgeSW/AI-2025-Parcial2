@@ -152,6 +152,7 @@ MonoBehaviour:
   mapDimensions: {x: 50, y: 50}
   tilePrefab: {fileID: 8246392541381722898, guid: 9cc4a8c1be0aec64da9889523e74ead0, type: 3}
   herbivorePrefab: {fileID: 3981185650440636348, guid: 4380d6c043f5e974798429918090c78a, type: 3}
+  foodMaterial: {fileID: 2100000, guid: 04c5521da5d1f2547b666592bed06c41, type: 2}
 --- !u!4 &1532393963
 Transform:
   m_ObjectHideFlags: 0

@@ -34,6 +34,7 @@ namespace KarplusParcial1.Management
         [SerializeField] Vector2Int mapDimensions = new Vector2Int(50, 50);
         [SerializeField] GameObject tilePrefab;
         [SerializeField] GameObject herbivorePrefab;
+        [SerializeField] Material foodMaterial;
 
         private volatile bool voronoiNeedsUpdate = false;
 
@@ -50,6 +51,8 @@ namespace KarplusParcial1.Management
             //GV.ColorWithTerrain();
             InstantiateTiles();
             AdjustCameraToGrid();
+
+            FM.CreatePlants(10, mapDimensions);
             ColorWithVoronoi();
             ColorFoods();
 
@@ -269,14 +272,20 @@ namespace KarplusParcial1.Management
         }
         public void ColorFoods()
         {
+            if (graph == null || graph.nodes == null) return;
+            if (FM == null) return;
+
             foreach (var node in graph.nodes)
-            {               
+            {
                 Vector2Int coord = node.GetCoordinate();
                 if (tileRenderers.TryGetValue(coord, out var sr) && sr != null)
                 {
-                    if (FM.Plants.Any(f => f.Position == coord && f.currentFood > 0))
-                        sr.material.color = Color.green;
-                }
+                    
+                    if (FM.GetPlantAt(coord) != null)
+                    {                   
+                        sr.material = foodMaterial;
+                    }
+                }                
             }
         }
     }

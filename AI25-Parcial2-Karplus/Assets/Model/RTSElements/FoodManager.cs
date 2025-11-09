@@ -73,4 +73,10 @@ public class FoodManager
         }
         return best;
     }
+
+    public Food GetPlantAt(Vector2Int pos)
+    {
+        byPosition.TryGetValue(pos, out var food);
+        return food;
+    }
 }
