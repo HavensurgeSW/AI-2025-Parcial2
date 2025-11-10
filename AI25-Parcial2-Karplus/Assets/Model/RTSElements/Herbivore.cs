@@ -1,71 +1,111 @@
+using KarplusParcial1.FSM.States;
 using KarplusParcial1.Graph;
-using KarplusParcial1.Graph.Core;
 using Model;
-using UnityEngine;
 using Model.NeuralNet;
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
 
 namespace KarplusParcial1.RTSElements
 {
 
-    public class Herbivore
+    public class Herbivore : AI_Agent
     {
-        public GraphView GV = new GraphView();
-        Node<Vector2Int> graphPos = new Node<Vector2Int>();
-        Node<Vector2Int> targetPos = new Node<Vector2Int>();
-        public Model.ModelVector3 pos = new ModelVector3(0, 0, 0);
+        int maxMovesPerTurn = 3;
+        int maxLives = 2;
 
-        #region FSM
-        public enum State
+        public NeuralNetwork moveToFoodBrain;
+        public NeuralNetwork moveToEscapeBrain;
+        public NeuralNetwork eatFoodBrain;
+
+        private List<Vector2Int> nearbyCarn = new List<Vector2Int>();
+        private List<Vector2Int> nearbyFood = new List<Vector2Int>();
+        private Vector2Int nearestFoodPosition;
+        private Food nearestFood;
+
+        public Herbivore(SimulationManager sm, GraphView gv, NeuralNetwork nn,
+                NeuralNetwork moveToFoodBrain, NeuralNetwork moveToEscapeBrain, NeuralNetwork eatFoodBrain) 
+            : base(sm, gv, nn)
         {
-            MoveToTarget,
-            Eating,
-            Fleeing,
-            Idle
-        }
-        public enum Flags
-        {
-            OnTargetReach,
-            OnCarnivoreNear,
-            OnSpawned
-        }
+            GV = gv;
+            SM = sm;
+            brain = nn;
+            graphPos.SetCoordinate(new Vector2Int(0, 0));
 
-        public FSM<State, Flags> herbivoreFSM;
-        #endregion
-        #region GEN-AL
-        float fitness = 0;
+            this.moveToFoodBrain = moveToFoodBrain;
+            this.moveToEscapeBrain = moveToEscapeBrain;
+            this.eatFoodBrain = eatFoodBrain;
 
-        float[] inputs;
-        public Genome moveTargetGenome;
-        public NeuralNetwork moveTargetBrain;
-        #endregion
+            Action<Vector2Int> onMove;
+            Action<bool> onEatenFood;
+            Action<int> onEat;
+            onMove = SetPosition;
 
-        public void Start()
-        {
-            SetPosition(new Vector2Int(0,0));
-            
-            herbivoreFSM = new FSM<State, Flags>(State.MoveToTarget);
-            //herbivoreFSM.AddState<HerbivoreIdle>(State.Idle);
-            herbivoreFSM.AddState<HerbMoveToTarget>(State.MoveToTarget, onTickParameters: () => new object[] {moveTargetBrain, moveTargetGenome, inputs, fitness}, onEnterParameters: () => new object[] { graphPos, targetPos, GV });
-            //herbivoreFSM.AddState<HerbivoreEatingState>(State.Eating, onTickParameters: () => new object[] { pos, Time.deltaTime }, onEnterParameters: () => new object[] { graphPos, targetPos, GV });
-            //herbivoreFSM.AddState<HerbivoreFleeingState>(State.Fleeing, onTickParameters: () => new object[] { pos, Time.deltaTime }, onEnterParameters: () => new object[] { graphPos, targetPos, GV });
+
+            fsm.AddState<HerbMoveToFoodState>(States.MoveToFood, 
+                onTickParameters: () => new object[] {this.moveToFoodBrain, graphPos},
+                onEnterParameters:()=> new object[] {this.moveToFoodBrain, graphPos, nearbyFood, onMove, nearestFood}
+            );
+
         }
 
-        public void SetMoveBrain(Genome g, NeuralNetwork n) {
-            moveTargetBrain = n;
-            moveTargetGenome = g;
-            inputs = new float[n.InputsCount];
-            OnReset();
-        }
         public void OnDestroy()
         {
         }
         public void OnReset() {
-            fitness = 1;
+            
         }
         public void SetPosition(Vector2Int pos) 
         { 
             graphPos.SetCoordinate(new Vector2Int((int)pos.x, (int)pos.y));
             this.pos = new ModelVector3((float)pos.x, (float)pos.y, 0);
+        }
+
+        public override void Reset()
+        {
+            //Resetear fitness de cerebros
+            currentFood = 0;
+            eaten = false;
+
+
+            fsm.ForceSetState(States.MoveToFood);
+        }
+
+        public override void Update(float deltaTime)
+        {
+            fsm.Tick();
+        }
+
+        public override void ChooseNextState(float[] outputs)
+        {
+            throw new System.NotImplementedException();
+        }
+
+        public override void MoveTo(Vector2Int direction)
+        {
+            graphPos.SetCoordinate(new Vector2Int((int)pos.X, (int)pos.Y));
+            this.pos = new ModelVector3((float)pos.X, (float)pos.Y, 0);
+        }
+
+        public override Vector2Int GetNearestFoodPosition()
+        {
+            throw new System.NotImplementedException();
+        }
+
+        public override void SettingBrainUpdate(float deltaTime)
+        {
+            throw new System.NotImplementedException();
+        }
+
+        public override void SetEatState(bool state)
+        {
+            throw new System.NotImplementedException();
+        }
+
+        public override void ApplyFitness()
+        {
+            throw new System.NotImplementedException();
         }
     }
 }

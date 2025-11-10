@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System;
+using UnityEngine;
 
 namespace Model.NeuralNet
 {
@@ -57,7 +58,11 @@ namespace Model.NeuralNet
 
         private float Sigmoid(float a)
         {
-            return 1.0f / (1.0f + Mathf.Exp(-a / p));
+            return (float)Math.Tanh(a / p);
+        }
+        public static float Sigmoid(float a, float p)
+        {
+            return (float)Math.Tanh(a / p);
         }
     }
 }

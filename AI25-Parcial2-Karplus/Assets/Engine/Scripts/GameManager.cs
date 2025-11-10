@@ -1,7 +1,5 @@
 using System;
 using UnityEngine;
-using UnityEngine.UI;
-using TMPro;
 using System.Linq;
 
 using KarplusParcial1.Graph;
