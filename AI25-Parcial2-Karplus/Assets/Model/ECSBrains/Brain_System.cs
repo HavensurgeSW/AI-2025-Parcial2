@@ -50,12 +50,16 @@ public class Brain_System : ECSSystem
     {
         Parallel.ForEach(activeEntities, parallelOptions, entity =>
         {
+            // compute first layer
             outputComponent[entity].output = inputComponent[entity].inputs;
 
             outputComponent[entity].output = FirstLayerSynapsis(entity, inputComponent[entity].inputs);
             inputComponent[entity].size = outputComponent[entity].output.Length;
             inputComponent[entity].inputs = outputComponent[entity].output;
+
+            // prepare output buffer sized to largest hidden layer
             outputComponent[entity].output = new float[hiddenLayerComponent[entity].HiggestLayerSize];
+
             for (int layer = 0; layer < hiddenLayerComponent[entity].hiddenLayers.Length; layer++)
             {
                 LayerSynapsis(entity, inputComponent[entity].inputs, layer, ref inputComponent[entity].size);
@@ -89,17 +93,28 @@ public class Brain_System : ECSSystem
 
     private float[] FirstLayerSynapsis(uint entity, float[] inputs)
     {
-        Parallel.For(0, inputs.Length, parallelOptions, neuron => { outputComponent[entity].output[neuron] = FirstNeuronSynapsis(entity, neuron, inputs); });
+        // Use neuron count from input layer (weights rows) to iterate safely
+        var layer = inputLayerComponent[entity].layer;
+        int neuronCount = (layer.weights != null) ? layer.weights.GetLength(0) : 0;
+        if (neuronCount <= 0) return outputComponent[entity].output;
+
+        Array.Resize(ref outputComponent[entity].output, neuronCount);
+
+        Parallel.For(0, neuronCount, parallelOptions, neuron =>
+        {
+            outputComponent[entity].output[neuron] = FirstNeuronSynapsis(entity, neuron, inputs);
+        });
+
         return outputComponent[entity].output;
     }
 
-    private float[] LayerSynapsis(uint entity, float[] inputs, int layer, ref int size)
+    private float[] LayerSynapsis(uint entity, float[] inputs, int layerIndex, ref int size)
     {
-        int neuronCount = hiddenLayerComponent[entity].hiddenLayers[layer].weights.GetLength(0);
+        int neuronCount = hiddenLayerComponent[entity].hiddenLayers[layerIndex].weights.GetLength(0);
         Array.Resize(ref outputComponent[entity].output, neuronCount);
 
         Parallel.For(0, neuronCount, parallelOptions,
-            neuron => { outputComponent[entity].output[neuron] = NeuronSynapsis(entity, neuron, inputs, layer); });
+            neuron => { outputComponent[entity].output[neuron] = NeuronSynapsis(entity, neuron, inputs, layerIndex); });
 
         size = neuronCount;
         return outputComponent[entity].output;
@@ -117,12 +132,23 @@ public class Brain_System : ECSSystem
     private float FirstNeuronSynapsis(uint entity, int neuron, float[] inputs)
     {
         float a = 0;
-        for (int i = 0; i < inputs.Length; i++)
+        var weights = inputLayerComponent[entity].layer.weights;
+        int cols = weights.GetLength(1);
+
+        // treat last column as bias: available input columns = cols - 1
+        int inputCols = Math.Max(0, cols - 1);
+        int loopCols = Math.Min(inputCols, inputs?.Length ?? 0);
+
+        for (int i = 0; i < loopCols; i++)
         {
-            a += inputLayerComponent[entity].layer.weights[neuron, i] * inputs[i];
+            a += weights[neuron, i] * inputs[i];
         }
 
-        a += biasComponent[entity].X * inputLayerComponent[entity].layer.weights[neuron, inputs.Length - 1];
+        // add bias if present (use last column)
+        if (cols >= 1)
+        {
+            a += biasComponent[entity].X * weights[neuron, cols - 1];
+        }
 
         return (float)Math.Tanh(a / sigmoidComponent[entity].X);
     }
@@ -130,13 +156,22 @@ public class Brain_System : ECSSystem
     private float NeuronSynapsis(uint entity, int neuron, float[] inputs, int layer)
     {
         float a = 0;
-        int exclusive = hiddenLayerComponent[entity].hiddenLayers[layer].weights.GetLength(1);
-        for (int i = 0; i < exclusive; i++)
+        var weights = hiddenLayerComponent[entity].hiddenLayers[layer].weights;
+        int cols = weights.GetLength(1);
+
+        // last column is bias, so iterate only up to cols - 1
+        int inputCols = Math.Max(0, cols - 1);
+        int loopCols = Math.Min(inputCols, inputs?.Length ?? 0);
+
+        for (int i = 0; i < loopCols; i++)
         {
-            a += hiddenLayerComponent[entity].hiddenLayers[layer].weights[neuron, i] * inputs[i];
+            a += weights[neuron, i] * inputs[i];
         }
 
-        a += biasComponent[entity].X * hiddenLayerComponent[entity].hiddenLayers[layer].weights[neuron, exclusive - 1];
+        if (cols >= 1)
+        {
+            a += biasComponent[entity].X * weights[neuron, cols - 1];
+        }
 
         return (float)Math.Tanh(a / sigmoidComponent[entity].X);
     }
@@ -144,13 +179,21 @@ public class Brain_System : ECSSystem
     private float LastNeuronSynapsis(uint entity, int neuron, float[] inputs)
     {
         float a = 0;
-        int exclusive = outputLayerComponent[entity].layer.weights.GetLength(1);
-        for (int i = 0; i < exclusive; i++)
+        var weights = outputLayerComponent[entity].layer.weights;
+        int cols = weights.GetLength(1);
+
+        int inputCols = Math.Max(0, cols - 1);
+        int loopCols = Math.Min(inputCols, inputs?.Length ?? 0);
+
+        for (int i = 0; i < loopCols; i++)
         {
-            a += outputLayerComponent[entity].layer.weights[neuron, i] * inputs[i];
+            a += weights[neuron, i] * inputs[i];
         }
 
-        a += biasComponent[entity].X * outputLayerComponent[entity].layer.weights[neuron, exclusive - 1]; ;
+        if (cols >= 1)
+        {
+            a += biasComponent[entity].X * weights[neuron, cols - 1];
+        }
 
         return (float)Math.Tanh(a / sigmoidComponent[entity].X);
     }
