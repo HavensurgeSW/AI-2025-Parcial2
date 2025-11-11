@@ -20,7 +20,7 @@ namespace Model.NeuralNet
 
             for (int i = 0; i < weights.Length; i++)
             {
-                weights[i] = Random.Range(-1.0f, 1.0f);
+                weights[i] = UnityEngine.Random.Range(-1.0f, 1.0f);
             }
 
             this.bias = bias;

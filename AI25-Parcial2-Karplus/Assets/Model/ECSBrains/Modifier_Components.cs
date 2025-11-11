@@ -2,19 +2,19 @@ using UnityEngine;
 
 public class SigmoidComponent : ECSComponent
 {
-    public float x;
-    public SigmoidComponent(float X)
+    public float X;
+    public SigmoidComponent(float x)
     {
-        x = X;
+        X = x;
     }
 }
 
 public class  BiasComponent : ECSComponent
 {
-    public float x;
+    public float X;
 
-    public BiasComponent(float X)
+    public BiasComponent(float x)
     {
-        x = X;
+        X = x;
     }
 }

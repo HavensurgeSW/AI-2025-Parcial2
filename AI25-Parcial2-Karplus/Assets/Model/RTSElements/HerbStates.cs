@@ -18,8 +18,8 @@ public class HerbMoveToFoodState : State
     public override BehaviourActions GetOnTickBehaviours(params object[] parameters)
     {
         Genome genome = parameters[1] as Genome;
-        float[] inputs = new float[brain.InputsCount];
-        inputs = (float[])parameters[2];
+        //float[] inputs = new float[brain.InputsCount];
+        //inputs = (float[])parameters[2];
         int fitness = (int)parameters[3];
 
 

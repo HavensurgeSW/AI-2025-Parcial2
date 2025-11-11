@@ -31,7 +31,7 @@ namespace KarplusParcial1.RTSElements
         public NeuralNetwork brain;
         protected FSM<States, Flags> fsm;
         protected SimulationManager SM;
-        protected GraphView GV;
+        public GraphView GV;
 
         protected Node<Vector2Int> graphPos = new Node<Vector2Int>();
         public Model.ModelVector3 pos = new ModelVector3(0, 0, 0);

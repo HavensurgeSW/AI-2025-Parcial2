@@ -101,7 +101,7 @@ namespace KarplusParcial1.Management
             var h = instance.GetComponent<HerbView>();
             if (h != null)
             {
-                h.herb.GV = GV;
+                //h.herb.GV = GV;
             }
         }    
 
