@@ -45,8 +45,8 @@ public class ECSBootstrap : MonoBehaviour
         }
 
         var hiddenComp = new HiddenLayerComponent(hiddenLayers);
-        // HiddenLayerComponent.SetHighestLayerSize() in file has a bug; set explicitly:
-        hiddenComp.HiggestLayerSize = highest;
+        hiddenComp.SetHighestLayerSize();
+        //hiddenComp.HiggestLayerSize = highest;
         ECSManager.AddComponent<HiddenLayerComponent>(entityId, hiddenComp);
 
         // Output layer: [outputCount, prevSize]

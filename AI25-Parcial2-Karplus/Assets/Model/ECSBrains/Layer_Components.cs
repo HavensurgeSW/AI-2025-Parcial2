@@ -1,3 +1,4 @@
+using Codice.Client.BaseCommands;
 using UnityEngine;
 
 public abstract class LayerComponent : ECSComponent
@@ -45,13 +46,16 @@ public class HiddenLayerComponent : LayerComponent
 
     public void SetHighestLayerSize()
     {
+        int max = 0;
         foreach (var layer in this.hiddenLayers)
         {
-            if (layer.neuronCount < HiggestLayerSize)
+            if (layer != null && layer.neuronCount > max)
             {
-                HiggestLayerSize = layer.neuronCount;
+                max = layer.neuronCount;
             }
         }
+
+        HiggestLayerSize = max;
     }
 }
 
