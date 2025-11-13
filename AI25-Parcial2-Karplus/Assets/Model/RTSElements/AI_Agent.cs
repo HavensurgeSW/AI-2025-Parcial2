@@ -62,8 +62,6 @@ namespace KarplusParcial1.RTSElements
 
     public class MoveUtil
     {
-        //Vector2Int graphPos;
-        //Brainframe brain;
         public float positiveHalf;
         public float negativeHalf;
 
@@ -73,18 +71,23 @@ namespace KarplusParcial1.RTSElements
             if (x > positiveHalf)
             {
                 dir = new Vector2Int(1, 0);
+                Debug.Log("Right move");
             }
             else if (x < positiveHalf && x > 0)
             {
                 dir = new Vector2Int(-1, 0);
+                Debug.Log("Left Move");
             }
             else if (x < 0 && x < negativeHalf)
             {
                 dir = new Vector2Int(0, 1);
+                Debug.Log("Up Move");
             }
             else if (x < negativeHalf)
             {
                 dir = new Vector2Int(0, -1);
+                Debug.Log("Down Move");
+
             }
 
             return dir;

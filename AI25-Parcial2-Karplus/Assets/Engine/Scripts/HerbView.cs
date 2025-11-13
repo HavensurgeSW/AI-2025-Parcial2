@@ -5,10 +5,9 @@ using KarplusParcial1.Graph;
 public class HerbView : MonoBehaviour
 {
     public Herbivore herb;
-    void Update()
-    {
-      
-        //this.transform.position = new Vector3(herb.pos.X, herb.pos.Y, herb.pos.Z);
+    void LateUpdate()
+    {     
+        this.transform.position = new Vector3(herb.pos.X, herb.pos.Y, herb.pos.Z);
     }
     private void Start()
     {

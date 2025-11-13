@@ -23,6 +23,10 @@ namespace KarplusParcial1.RTSElements
         private Vector2Int nearestFoodPosition;
         private Food nearestFood;
 
+        // Pending move is set by states during FSM.Tick and applied by SimulationManager before the next ECS tick.
+        private Vector2Int pendingMove;
+        private bool moveRequested = false;
+
         public Herbivore(SimulationManager sm, GraphView gv, Brainframe bf,
                 Brainframe moveToFoodBrain, Brainframe moveToEscapeBrain, Brainframe eatFoodBrain) 
             : base(sm, gv, bf)
@@ -39,12 +43,16 @@ namespace KarplusParcial1.RTSElements
             Action<Vector2Int> onMove;
             Action<bool> onEatenFood;
             Action<int> onEat;
-            onMove = SetPosition;
+
+            // IMPORTANT: states should set the pending move instead of immediately moving the agent.
+            // This lets SimulationManager apply moves on the main loop before the next ECS tick.
+            onMove = SetPendingMove;
 
             // pass the Brainframe itself to tick so state can call brain.GetOutputs() each tick
+            // --- <== HERE: include GV.mapSize so the state knows the map bounds
             fsm.AddState<HerbMoveToFoodState>(States.MoveToFood, 
-                onTickParameters: () => new object[] { this.moveToFoodBrain, graphPos },
-                onEnterParameters: ()=> new object[] { this.moveToFoodBrain, graphPos, nearbyFood, onMove, nearestFood },
+                onTickParameters: () => new object[] { this.moveToFoodBrain, graphPos, GV != null ? GV.mapSize : new Vector2Int(0,0) },
+                onEnterParameters: ()=> new object[] { this.moveToFoodBrain, graphPos, nearbyFood, onMove, nearestFood, GV != null ? GV.mapSize : new Vector2Int(0,0) },
                 onExitParameters: () => new object[] { this.moveToFoodBrain }
             );
 
@@ -56,8 +64,32 @@ namespace KarplusParcial1.RTSElements
         }
         public void OnReset() {
         }
+
+        // Called by SimulationManager when applying pending moves on the main thread
+        public void ApplyPendingMove()
+        {     
+            if (!moveRequested) return;
+
+            Debug.Log($"[Herbivore:{GetHashCode()}] ApplyPendingMove -> {pendingMove}");
+            SetPosition(pendingMove);
+
+            // clear pending state
+            pendingMove = new Vector2Int(0, 0);
+            moveRequested = false;
+        }
+
+        // Called by states to request a move that will be applied later by SimulationManager
+        public void SetPendingMove(Vector2Int pos)
+        {
+            // diagnostic log to ensure the state call reaches this instance
+            Debug.Log($"[Herbivore:{GetHashCode()}] SetPendingMove requested -> {pos} (from thread {System.Threading.Thread.CurrentThread.ManagedThreadId})");
+            pendingMove = pos;
+            moveRequested = true;
+        }
+
         public void SetPosition(Vector2Int pos) 
         { 
+            Debug.Log($"[Herbivore:{GetHashCode()}] SetPosition to {pos}");
             graphPos.SetCoordinate(new Vector2Int((int)pos.x, (int)pos.y));
             this.pos = new ModelVector3((float)pos.x, (float)pos.y, 0);
         }
@@ -101,7 +133,6 @@ namespace KarplusParcial1.RTSElements
                 float[] inputs = new float[moveToFoodBrain.InputCount];
                 for (int i = 0; i < inputs.Length; i++) inputs[i] = 0f;
 
-             
                 inputs[0] = graphPos.GetCoordinate().x;
                 inputs[1] = graphPos.GetCoordinate().y;
                 moveToFoodBrain.SetInputs(inputs);

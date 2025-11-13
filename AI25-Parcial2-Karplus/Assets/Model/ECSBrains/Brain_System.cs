@@ -96,8 +96,6 @@ public class Brain_System : ECSSystem
 
             string outStr = outArr != null ? string.Join(", ", outArr) : "null";
             string inStr = inArr != null ? string.Join(", ", inArr) : "null";
-
-            Debug.Log($"[Brain_System] Entity {entity} - size={size} inputs=[{inStr}] outputs=[{outStr}]");
         }
     }
 
