@@ -127,7 +127,6 @@ namespace KarplusParcial1.RTSElements
         // Replace with your sensor/feature extraction code.
         public override void SettingBrainUpdate(float deltaTime)
         {
-            // Example: simple default inputs (one-hot / bias-style). Adjust for your sensors.
             if (moveToFoodBrain != null && moveToFoodBrain.InputCount > 0)
             {
                 float[] inputs = new float[moveToFoodBrain.InputCount];
@@ -135,6 +134,10 @@ namespace KarplusParcial1.RTSElements
 
                 inputs[0] = graphPos.GetCoordinate().x;
                 inputs[1] = graphPos.GetCoordinate().y;
+                GV.TryGetNearestPlantAt(graphPos.GetCoordinate(), out Vector2Int nearestFood);
+                Debug.Log($"[Herbivore:{GetHashCode()}] Nearest food at {nearestFood}");
+                inputs[2] = nearestFood.x;
+                inputs[3] = nearestFood.y;
                 moveToFoodBrain.SetInputs(inputs);
             }
 

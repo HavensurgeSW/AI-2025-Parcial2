@@ -36,12 +36,14 @@ namespace KarplusParcial1.Management
         [SerializeField] GameObject herbivorePrefab;
         [SerializeField] Material foodMaterial;
 
+        [SerializeField] int populationSize = 50;
+        [SerializeField] int turnsPerGeneration = 30;
+
         private volatile bool voronoiNeedsUpdate = false;
 
         private void Awake()
         {      
             mapDimensions = new Vector2Int(50,50);
-
             graph = new Vector2IntGraph<Node<Vector2Int>>(mapDimensions.x, mapDimensions.y);
          
             GV = new GraphView();
@@ -51,20 +53,17 @@ namespace KarplusParcial1.Management
             SM.Init();
 
             // create testBrain AFTER ECS is initialized
-            testBrain = new Brainframe(2, new int[] { 0 }, 2);
+            testBrain = new Brainframe(4, new int[] { 0 }, 2);
 
             GV.graph = graph;
             GV.mapSize = mapDimensions;
             GV.AssignFoodManager(FM);
-            //GV.ColorWithTerrain();
             InstantiateTiles();
             AdjustCameraToGrid();
 
             FM.CreatePlants(10, mapDimensions);
             ColorWithVoronoi();
             ColorFoods();
-
-            // removed duplicate SM.Init();
 
             SpawnHerbivore();
             //SpawnCaravan();

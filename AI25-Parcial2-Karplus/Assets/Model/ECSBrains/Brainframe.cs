@@ -145,6 +145,6 @@ public class Brainframe
     // Convenience static wrapper to advance ECS systems (call once per frame)
     public static void TickAll(float deltaTime)
     {
-        ECSManager.Tick(deltaTime);
+        //ECSManager.Tick(deltaTime);
     }
 }

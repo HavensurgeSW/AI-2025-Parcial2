@@ -7,11 +7,19 @@ using UnityEngine;
 public class SimulationManager
 {
     private readonly List<AI_Agent> agents = new List<AI_Agent>();
+    private bool epochRunning = false;
+    private int turnsRemaining = 0;
+    private int generationNumber = 0;
+
+    public event Action<int> OnEpochEnded;
 
     public void Init()
     {
         ECSManager.Init();
         agents.Clear();
+        epochRunning = false;
+        turnsRemaining = 0;
+        generationNumber = 0;
     }
 
     // Register an agent so the SimulationManager will update its FSM
