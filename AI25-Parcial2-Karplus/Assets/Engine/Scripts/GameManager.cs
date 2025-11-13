@@ -51,7 +51,7 @@ namespace KarplusParcial1.Management
             SM.Init();
 
             // create testBrain AFTER ECS is initialized
-            testBrain = new Brainframe(2, new int[] { 0 }, 1);
+            testBrain = new Brainframe(2, new int[] { 0 }, 2);
 
             GV.graph = graph;
             GV.mapSize = mapDimensions;

@@ -59,4 +59,35 @@ namespace KarplusParcial1.RTSElements
         public abstract void ApplyFitness();
 
     }
+
+    public class MoveUtil
+    {
+        //Vector2Int graphPos;
+        //Brainframe brain;
+        public float positiveHalf;
+        public float negativeHalf;
+
+        public Vector2Int GetDir(float x)
+        {
+            Vector2Int dir = new Vector2Int();
+            if (x > positiveHalf)
+            {
+                dir = new Vector2Int(1, 0);
+            }
+            else if (x < positiveHalf && x > 0)
+            {
+                dir = new Vector2Int(-1, 0);
+            }
+            else if (x < 0 && x < negativeHalf)
+            {
+                dir = new Vector2Int(0, 1);
+            }
+            else if (x < negativeHalf)
+            {
+                dir = new Vector2Int(0, -1);
+            }
+
+            return dir;
+        }
+    }
 }

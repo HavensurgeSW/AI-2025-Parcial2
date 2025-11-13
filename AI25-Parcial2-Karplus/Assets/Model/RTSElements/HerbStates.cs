@@ -1,6 +1,7 @@
 using KarplusParcial1.FSM.Core;
 using KarplusParcial1.Graph.Core;
 using System.Collections.Generic;
+using KarplusParcial1.RTSElements;
 using UnityEngine;
 using System;
 using Model.NeuralNet;
@@ -45,33 +46,29 @@ public class HerbMoveToFoodState : State
         // prefer to get the brain reference param (we pass it in onTickParameters)
         Brainframe paramBrain = parameters[0] as Brainframe;
 
+        // Run movement logic on the main thread so we can safely update graph position / call onMove (SetPosition).
         behaviourActions.AddMainThreadableBehaviour(0, () =>
         {
-            // read the latest outputs from the brain entity (ECS has just been ticked)
-            var outputs = (paramBrain ?? brain)?.GetOutputs();
+            var b = (paramBrain ?? brain);
+            if (b == null) return;
 
-            if (brain == null && paramBrain != null) brain = paramBrain;
-
-            if (brain == null)
+            var outputs = b.GetOutputs();
+            if (outputs == null || outputs.Length < 2)
             {
-                Debug.LogWarning("[HerbMoveToFoodState] brain is null");
+                Debug.LogWarning("[HerbMoveToFoodState] Brain outputs missing (need 2 outputs: movementCount, direction).");
                 return;
             }
 
-            if (outputs == null || outputs.Length == 0)
-            {
-                Debug.Log("[HerbMoveToFoodState] outputs null/empty");
-                return;
-            }
+            // update thresholds from brain's sigmoid param
+            moveUtil.positiveHalf = Neuron.Sigmoid(0.5f, b.p);
+            moveUtil.negativeHalf = Neuron.Sigmoid(-0.5f, b.p);
 
-            moveUtil.positiveHalf = Neuron.Sigmoid(0.5f, brain.p);
-            moveUtil.negativeHalf = Neuron.Sigmoid(-0.5f, brain.p);
+            float out0 = outputs[0]; // movement magnitude/choice -> how many steps this turn
+            float out1 = outputs[1]; // direction signal -> converted by MoveUtil.GetDir
 
-            Debug.Log("Outputs[0]: " + outputs[0]);
+            Debug.Log($"Outputs[0]: {out0}  Outputs[1]: {out1}");
 
             int movementPerTurn = 0;
-            float out0 = outputs[0];
-
             if (out0 > moveUtil.positiveHalf)
             {
                 movementPerTurn = 3;
@@ -90,6 +87,18 @@ public class HerbMoveToFoodState : State
             }
 
             Debug.Log($"[HerbMoveToFoodState] movementPerTurn={movementPerTurn}");
+            Vector2Int dir = moveUtil.GetDir(out1);
+
+            for (int i = 0; i < movementPerTurn; i++)
+            {
+                if (graphPos == null) break;
+
+                Vector2Int current = graphPos.GetCoordinate();
+                Vector2Int newPos = new Vector2Int(current.x + dir.x, current.y + dir.y);
+
+                // call provided onMove (Herbivore.SetPosition) to update agent position and graph node
+                onMove?.Invoke(newPos);
+            }
         });
 
         behaviourActions.SetTransitionBehaviour(() =>
@@ -181,32 +190,3 @@ public class HerbIdle : State
     }
 }
 
-public class MoveUtil {
-    //Vector2Int graphPos;
-    //Brainframe brain;
-    public float positiveHalf;
-    public float negativeHalf;
-        
-    public Vector2Int GetDir(float x)
-    {
-        Vector2Int dir = new Vector2Int();
-        if (x > positiveHalf)
-        {
-            dir = new Vector2Int(1, 0);
-        }
-        else if (x < positiveHalf && x > 0)
-        {
-            dir = new Vector2Int(-1, 0);
-        }
-        else if (x < 0 && x < negativeHalf)
-        {
-            dir = new Vector2Int(0, 1);
-        }
-        else if (x < negativeHalf)
-        {
-            dir = new Vector2Int(0, -1);
-        }
-
-        return dir;
-    }
-}

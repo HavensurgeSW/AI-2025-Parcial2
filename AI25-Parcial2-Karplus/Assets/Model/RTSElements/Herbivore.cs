@@ -100,8 +100,10 @@ namespace KarplusParcial1.RTSElements
             {
                 float[] inputs = new float[moveToFoodBrain.InputCount];
                 for (int i = 0; i < inputs.Length; i++) inputs[i] = 0f;
-                // simple example: set first input to 1 (you should compute real inputs)
-                inputs[0] = 1f;
+
+             
+                inputs[0] = graphPos.GetCoordinate().x;
+                inputs[1] = graphPos.GetCoordinate().y;
                 moveToFoodBrain.SetInputs(inputs);
             }
 
