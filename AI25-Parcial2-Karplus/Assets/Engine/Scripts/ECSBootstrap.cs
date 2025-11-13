@@ -29,6 +29,7 @@ public class ECSBootstrap : MonoBehaviour
         FillRandom(inputWeights);
         var inputLayer = new Layer(inputCount, inputWeights);
         ECSManager.AddComponent<InputLayerComponent>(entityId, new InputLayerComponent(inputLayer));
+        ECSManager.AddComponent<ActiveBrainComponent>(entityId, new ActiveBrainComponent(true));
 
         // Hidden layers: each weights array [neurons, prevSize]
         Layer[] hiddenLayers = new Layer[hiddenLayerSizes.Length];

@@ -148,9 +148,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: df40ddafb121dd044a40c31b0d956219, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  inputCount: 2
-  hiddenLayerSizes: 
-  outputCount: 1
+  inputCount: 1
+  hiddenLayerSizes: 06000000
+  outputCount: 2
   biasValue: 1
   sigmoidValue: 1
   logEachFrame: 1

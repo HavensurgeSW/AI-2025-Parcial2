@@ -17,6 +17,9 @@ public class Brain_System : ECSSystem
     private IDictionary<uint, OutputComponent> outputComponent;
     private IDictionary<uint, InputComponent> inputComponent;
 
+    // new dictionary for active flag
+    private IDictionary<uint, ActiveBrainComponent> activeBrainComponent;
+
     private IEnumerable<uint> activeEntities;
 
     public override void Initialize()
@@ -35,6 +38,10 @@ public class Brain_System : ECSSystem
         outputComponent ??= ECSManager.GetComponents<OutputComponent>();
         inputComponent ??= ECSManager.GetComponents<InputComponent>();
 
+        // get active flag components
+        activeBrainComponent ??= ECSManager.GetComponents<ActiveBrainComponent>();
+
+        // include ActiveBrainComponent in the entity query so we only consider entities that have the flag
         activeEntities ??= ECSManager.GetEntitiesWithComponentTypes(
             typeof(InputLayerComponent),
             typeof(HiddenLayerComponent),
@@ -42,7 +49,8 @@ public class Brain_System : ECSSystem
             typeof(BiasComponent),
             typeof(SigmoidComponent),
             typeof(OutputComponent),
-            typeof(InputComponent)
+            typeof(InputComponent),
+            typeof(ActiveBrainComponent)
         );
     }
 
@@ -50,9 +58,11 @@ public class Brain_System : ECSSystem
     {
         Parallel.ForEach(activeEntities, parallelOptions, entity =>
         {
+            // skip disabled brains
+            if (!activeBrainComponent[entity].Active) return;
+
             // compute first layer
             outputComponent[entity].output = inputComponent[entity].inputs;
-
             outputComponent[entity].output = FirstLayerSynapsis(entity, inputComponent[entity].inputs);
             inputComponent[entity].size = outputComponent[entity].output.Length;
             inputComponent[entity].inputs = outputComponent[entity].output;
@@ -198,4 +208,14 @@ public class Brain_System : ECSSystem
         return (float)Math.Tanh(a / sigmoidComponent[entity].X);
     }
 
+}
+
+public class ActiveBrainComponent : ECSComponent
+{
+    public bool Active;
+
+    public ActiveBrainComponent(bool active = true)
+    {
+        Active = active;
+    }
 }

@@ -17,10 +17,12 @@ namespace KarplusParcial1.Management
         public Vector2IntGraph<Node<Vector2Int>> graph;
         public GraphView GV;
         FoodManager FM = new FoodManager();
+        SimulationManager SM = new SimulationManager();
+        Brainframe testBrain; // no field-time construction
 
         //EX GRAPH VIEW STUFF
-            // Para evitar tener que hacer finds, me guardo los SpriteRenderers
-            private Dictionary<Vector2Int, MeshRenderer> tileRenderers = new Dictionary<Vector2Int, MeshRenderer>(capacity: 0);
+        // Para evitar tener que hacer finds, me guardo los SpriteRenderers
+        private Dictionary<Vector2Int, MeshRenderer> tileRenderers = new Dictionary<Vector2Int, MeshRenderer>(capacity: 0);
             public Dictionary<Vector2Int, Vector2Int> nearestMineLookup = new Dictionary<Vector2Int, Vector2Int>();
             float tileSpacing = 1.0f;
             public bool wrapWorld = false;
@@ -42,7 +44,15 @@ namespace KarplusParcial1.Management
 
             graph = new Vector2IntGraph<Node<Vector2Int>>(mapDimensions.x, mapDimensions.y);
          
-            GV = new GraphView(); 
+            GV = new GraphView();
+            SM = new SimulationManager();
+
+            // initialize ECS and systems once, here
+            SM.Init();
+
+            // create testBrain AFTER ECS is initialized
+            testBrain = new Brainframe(2, new int[] { 0 }, 1);
+
             GV.graph = graph;
             GV.mapSize = mapDimensions;
             GV.AssignFoodManager(FM);
@@ -54,12 +64,31 @@ namespace KarplusParcial1.Management
             ColorWithVoronoi();
             ColorFoods();
 
+            // removed duplicate SM.Init();
+
             SpawnHerbivore();
             //SpawnCaravan();
         }
 
         private void Update()
         {
+            SM.Tick(Time.deltaTime);
+
+            // quick check for your testBrain
+            if (testBrain != null)
+            {
+                try
+                {
+                    var outputs = testBrain.GetOutputs();
+                    string outStr = outputs != null && outputs.Length > 0 ? string.Join(", ", outputs) : "null/empty";
+                    Debug.Log($"[GameManager] testBrain Entity={testBrain.EntityId} outputs=[{outStr}]");
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[GameManager] testBrain debug failed: {ex.Message}");
+                }
+            }
+
             if (voronoiNeedsUpdate)
             {
                 voronoiNeedsUpdate = false;
@@ -101,7 +130,8 @@ namespace KarplusParcial1.Management
             var h = instance.GetComponent<HerbView>();
             if (h != null)
             {
-                //h.herb.GV = GV;
+                h.CreateAgent(SM, GV, null, testBrain, null, null);
+                SM.RegisterAgent(h.herb);
             }
         }    
 
@@ -127,32 +157,11 @@ namespace KarplusParcial1.Management
                 }
             }
         }
-        public void ColorMines()
-        {
-            //if (graph == null || graph.nodes == null) return;
-            //if (MM == null) return;
 
-            //foreach (var node in graph.nodes)
-            //{
-            //    Vector2Int coord = node.GetCoordinate();
-            //    if (tileRenderers.TryGetValue(coord, out var sr) && sr != null)
-            //    {
-            //        if (MM.GetMineAt(coord) != null) sr.color = Color.yellow;
-            //    }
-            //    else
-            //    {
-            //        var child = transform.Find($"Tile_{coord.x}_{coord.y}");
-            //        if (child == null) continue;
-            //        var sr2 = child.GetComponent<SpriteRenderer>(); if (sr2 == null) continue;
-            //        if (MM.GetMineAt(coord) != null) sr2.color = Color.yellow;
-            //    }
-            //}
-        }
         public void ColorWithVoronoi()
         {
             if (graph == null || graph.nodes == null) return;
 
-            // Usar FoodManager en vez de GoldMineManager
             var sites = new List<Vector2Int>();
             foreach (var f in FM.ActivePlants)
             {

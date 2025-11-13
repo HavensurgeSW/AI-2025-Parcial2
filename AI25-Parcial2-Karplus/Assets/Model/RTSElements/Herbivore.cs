@@ -1,36 +1,35 @@
-using KarplusParcial1.FSM.States;
 using KarplusParcial1.Graph;
 using Model;
-using Model.NeuralNet;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+public class NeuralNetwork { 
+}
 
 namespace KarplusParcial1.RTSElements
 {
-
     public class Herbivore : AI_Agent
     {
         int maxMovesPerTurn = 3;
         int maxLives = 2;
 
-        public NeuralNetwork moveToFoodBrain;
-        public NeuralNetwork moveToEscapeBrain;
-        public NeuralNetwork eatFoodBrain;
+        public Brainframe moveToFoodBrain = new Brainframe(0, new int[] { 0 }, 0);
+        public Brainframe moveToEscapeBrain;
+        public Brainframe eatFoodBrain;
 
         private List<Vector2Int> nearbyCarn = new List<Vector2Int>();
         private List<Vector2Int> nearbyFood = new List<Vector2Int>();
         private Vector2Int nearestFoodPosition;
         private Food nearestFood;
 
-        public Herbivore(SimulationManager sm, GraphView gv, NeuralNetwork nn,
-                NeuralNetwork moveToFoodBrain, NeuralNetwork moveToEscapeBrain, NeuralNetwork eatFoodBrain) 
-            : base(sm, gv, nn)
+        public Herbivore(SimulationManager sm, GraphView gv, Brainframe bf,
+                Brainframe moveToFoodBrain, Brainframe moveToEscapeBrain, Brainframe eatFoodBrain) 
+            : base(sm, gv, bf)
         {
             GV = gv;
             SM = sm;
-            brain = nn;
+            BF = bf;
             graphPos.SetCoordinate(new Vector2Int(0, 0));
 
             this.moveToFoodBrain = moveToFoodBrain;
@@ -42,19 +41,20 @@ namespace KarplusParcial1.RTSElements
             Action<int> onEat;
             onMove = SetPosition;
 
-
+            // pass the Brainframe itself to tick so state can call brain.GetOutputs() each tick
             fsm.AddState<HerbMoveToFoodState>(States.MoveToFood, 
-                onTickParameters: () => new object[] {this.moveToFoodBrain, graphPos},
-                onEnterParameters:()=> new object[] {this.moveToFoodBrain, graphPos, nearbyFood, onMove, nearestFood}
+                onTickParameters: () => new object[] { this.moveToFoodBrain, graphPos },
+                onEnterParameters: ()=> new object[] { this.moveToFoodBrain, graphPos, nearbyFood, onMove, nearestFood },
+                onExitParameters: () => new object[] { this.moveToFoodBrain }
             );
 
+            fsm.ForceSetState(States.MoveToFood);
         }
 
         public void OnDestroy()
         {
         }
         public void OnReset() {
-            
         }
         public void SetPosition(Vector2Int pos) 
         { 
@@ -64,10 +64,8 @@ namespace KarplusParcial1.RTSElements
 
         public override void Reset()
         {
-            //Resetear fitness de cerebros
             currentFood = 0;
             eaten = false;
-
 
             fsm.ForceSetState(States.MoveToFood);
         }
@@ -93,9 +91,26 @@ namespace KarplusParcial1.RTSElements
             throw new System.NotImplementedException();
         }
 
+        // Minimal implementation: prepare inputs for brains each frame.
+        // Replace with your sensor/feature extraction code.
         public override void SettingBrainUpdate(float deltaTime)
         {
-            throw new System.NotImplementedException();
+            // Example: simple default inputs (one-hot / bias-style). Adjust for your sensors.
+            if (moveToFoodBrain != null && moveToFoodBrain.InputCount > 0)
+            {
+                float[] inputs = new float[moveToFoodBrain.InputCount];
+                for (int i = 0; i < inputs.Length; i++) inputs[i] = 0f;
+                // simple example: set first input to 1 (you should compute real inputs)
+                inputs[0] = 1f;
+                moveToFoodBrain.SetInputs(inputs);
+            }
+
+            if (BF != null && BF.InputCount > 0)
+            {
+                float[] mainInputs = new float[BF.InputCount];
+                for (int i = 0; i < mainInputs.Length; i++) mainInputs[i] = 0f;
+                BF.SetInputs(mainInputs);
+            }
         }
 
         public override void SetEatState(bool state)

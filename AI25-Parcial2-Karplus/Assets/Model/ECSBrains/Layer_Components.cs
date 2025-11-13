@@ -3,6 +3,7 @@ using UnityEngine;
 
 public abstract class LayerComponent : ECSComponent
 {
+
 }
 
 public class Layer

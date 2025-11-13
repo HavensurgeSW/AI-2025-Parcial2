@@ -1,8 +1,6 @@
 using KarplusParcial1.Graph;
 using KarplusParcial1.Graph.Core;
-using KarplusParcial1.RTSElements;
 using Model;
-using Model.NeuralNet;
 using UnityEngine;
 
 namespace KarplusParcial1.RTSElements
@@ -29,6 +27,7 @@ namespace KarplusParcial1.RTSElements
         }
 
         public NeuralNetwork brain;
+        public Brainframe BF;
         protected FSM<States, Flags> fsm;
         protected SimulationManager SM;
         public GraphView GV;
@@ -40,11 +39,11 @@ namespace KarplusParcial1.RTSElements
         public int maxFood;
         public int currentFood;
 
-        public AI_Agent(SimulationManager sm, GraphView gv, NeuralNetwork nn)
+        public AI_Agent(SimulationManager sm, GraphView gv, Brainframe bf)
         {
             SM = sm;
             GV = gv;
-            brain = nn;
+            BF = bf;
             graphPos.SetCoordinate(new Vector2Int(0, 0));
 
             fsm = new FSM<States, Flags>(States.MoveToFood);
