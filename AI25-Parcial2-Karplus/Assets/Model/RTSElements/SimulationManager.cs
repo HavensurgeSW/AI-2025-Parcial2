@@ -1,3 +1,4 @@
+using Codice.CM.Common;
 using KarplusParcial1.RTSElements;
 using System;
 using System.Collections.Generic;
@@ -7,19 +8,47 @@ using UnityEngine;
 public class SimulationManager
 {
     private readonly List<AI_Agent> agents = new List<AI_Agent>();
+
+    // track created brains per role so mating only happens within the same type
+    private readonly List<Brainframe> mainBrains = new List<Brainframe>();
+    private readonly List<Brainframe> moveToFoodBrains = new List<Brainframe>();
+    private readonly List<Brainframe> moveToEscapeBrains = new List<Brainframe>();
+    private readonly List<Brainframe> eatFoodBrains = new List<Brainframe>();
+
     private bool epochRunning = false;
-    private int turnsRemaining = 0;
+    private int maxTurnsPerGen;
+    int currentTurn = 0;
     private int generationNumber = 0;
+
+    public BrainModel MainBrainModel { get; private set; }
+    public BrainModel MoveBrainModel { get; private set; }
+    public BrainModel EatBrainModel { get; private set; }
 
     public event Action<int> OnEpochEnded;
 
-    public void Init()
+    public void Init(int turnsPerGen)
     {
         ECSManager.Init();
         agents.Clear();
+        mainBrains.Clear();
+        moveToFoodBrains.Clear();
+        moveToEscapeBrains.Clear();
+        eatFoodBrains.Clear();
         epochRunning = false;
-        turnsRemaining = 0;
+        maxTurnsPerGen = turnsPerGen;
+        currentTurn = 0;
         generationNumber = 0;
+        ConfigureDefaultModels();
+    }
+
+    public void ConfigureDefaultModels(
+        BrainModel main = null,
+        BrainModel move = null,
+        BrainModel eat = null)
+    {
+        MainBrainModel = main ?? new BrainModel(6, new int[] { 8, 6 }, 4, bias: 1f, sigmoid: 1f);
+        MoveBrainModel = move ?? new BrainModel(4, new int[] { 6 }, 2, bias: 1f, sigmoid: 1f);
+        EatBrainModel = eat ?? new BrainModel(3, new int[] { 4 }, 1, bias: 1f, sigmoid: 1f);
     }
 
     // Register an agent so the SimulationManager will update its FSM
@@ -38,12 +67,9 @@ public class SimulationManager
     // Main per-frame tick: apply pending moves -> prepare inputs -> run ECS -> update FSMs
     public void Tick(float deltaTime)
     {
-        // 0) APPLY pending moves requested by states during the previous frame.
-        // This ensures agent positions are updated before SettingBrainUpdate runs,
-        // so brains compute outputs based on the latest positions.
-        for (int i = 0; i < agents.Count; i++)
+        if (currentTurn < maxTurnsPerGen)
         {
-            try
+            for (int i = 0; i < agents.Count; i++)
             {
                 var agent = agents[i];
                 if (agent is Herbivore herb)
@@ -51,43 +77,53 @@ public class SimulationManager
                     herb.ApplyPendingMove();
                 }
             }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[SimulationManager] ApplyPendingMove failed for agent {i}: {ex.Message}");
-            }
-        }
 
-        // 1) Let agents prepare their brain inputs (must happen BEFORE ECSManager.Tick)
-        for (int i = 0; i < agents.Count; i++)
-        {
-            try
+            for (int i = 0; i < agents.Count; i++)
             {
                 agents[i].SettingBrainUpdate(deltaTime);
             }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[SimulationManager] SettingBrainUpdate failed for agent {i}: {ex.Message}");
-            }
-        }
 
-        // 2) advance all ECS systems (includes Brain_System) so outputs are produced
-        ECSManager.Tick(deltaTime);
+            ECSManager.Tick(deltaTime);
 
-        // 3) then update each agent's FSM (states can read brain.GetOutputs())
-        for (int i = 0; i < agents.Count; i++)
-        {
-            try
+            for (int i = 0; i < agents.Count; i++)
             {
                 agents[i].Update(deltaTime);
             }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[SimulationManager] Agent Update failed for agent {i}: {ex.Message}");
-            }
+            currentTurn++;
         }
+        else {
+            Epoch();           
+        }
+            // 0) APPLY pending moves requested by states during the previous frame.
+            // This ensures agent positions are updated before SettingBrainUpdate runs,
+            // so brains compute outputs based on the latest positions.
+            // 1) Let agents prepare their brain inputs (must happen BEFORE ECSManager.Tick)
+            // 2) advance all ECS systems (includes Brain_System) so outputs are produced
+            // 3) then update each agent's FSM (states can read brain.GetOutputs())
     }
-    
+
+    void Epoch() {
+        //EpochHerbivores();
+    }
+
+    void EpochHerbivores()
+    {
+        Debug.Log("[SimulationManager] EpochHerbivores: starting epoch for generation " + generationNumber);
+        // 1) collect fitness metrics from all agents
+        foreach (var agent in agents)
+        {
+            agent.ApplyFitness();
+        }
+        // 2) reset brains and FSMs for the next generation
+        ResetBrains();
+        // 3) increment generation number and reset current turn
+        generationNumber++;
+        currentTurn = 0;
+        // 4) notify listeners that the epoch has ended
+        OnEpochEnded?.Invoke(generationNumber);
         
+        Debug.Log("[SimulationManager] EpochHerbivores: epoch ended for generation " + generationNumber);
+    }
 
     // Reset/deactivate all brains attached to registered agents (minimum viable)
     public void ResetBrains()
@@ -122,7 +158,6 @@ public class SimulationManager
         // add epoch stop logic here (collect metrics, disable systems, etc.)
     }
 }
-
 
  // === DEBUG: verify OutputComponent exists and print outputs for each agent's brains ===
 //        try

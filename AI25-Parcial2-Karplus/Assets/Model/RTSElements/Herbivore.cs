@@ -70,7 +70,6 @@ namespace KarplusParcial1.RTSElements
         {     
             if (!moveRequested) return;
 
-            Debug.Log($"[Herbivore:{GetHashCode()}] ApplyPendingMove -> {pendingMove}");
             SetPosition(pendingMove);
 
             // clear pending state
@@ -80,16 +79,13 @@ namespace KarplusParcial1.RTSElements
 
         // Called by states to request a move that will be applied later by SimulationManager
         public void SetPendingMove(Vector2Int pos)
-        {
-            // diagnostic log to ensure the state call reaches this instance
-            Debug.Log($"[Herbivore:{GetHashCode()}] SetPendingMove requested -> {pos} (from thread {System.Threading.Thread.CurrentThread.ManagedThreadId})");
+        {          
             pendingMove = pos;
             moveRequested = true;
         }
 
         public void SetPosition(Vector2Int pos) 
         { 
-            Debug.Log($"[Herbivore:{GetHashCode()}] SetPosition to {pos}");
             graphPos.SetCoordinate(new Vector2Int((int)pos.x, (int)pos.y));
             this.pos = new ModelVector3((float)pos.x, (float)pos.y, 0);
         }
@@ -135,7 +131,6 @@ namespace KarplusParcial1.RTSElements
                 inputs[0] = graphPos.GetCoordinate().x;
                 inputs[1] = graphPos.GetCoordinate().y;
                 GV.TryGetNearestPlantAt(graphPos.GetCoordinate(), out Vector2Int nearestFood);
-                Debug.Log($"[Herbivore:{GetHashCode()}] Nearest food at {nearestFood}");
                 inputs[2] = nearestFood.x;
                 inputs[3] = nearestFood.y;
                 moveToFoodBrain.SetInputs(inputs);

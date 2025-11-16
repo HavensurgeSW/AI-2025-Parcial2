@@ -13,12 +13,10 @@ public class Brainframe
 
     private System.Random rnd;
 
-    public Brainframe(int inputCount, int[] hiddenLayerSizes, int outputCount, float biasValue = 1f, float sigmoidValue = 1f, int? seed = null)
+    // Removed seed parameter — always use nondeterministic Random()
+    public Brainframe(int inputCount, int[] hiddenLayerSizes, int outputCount, float biasValue = 1f, float sigmoidValue = 1f)
     {
-        // DO NOT re-initialize the ECS here. ECS should be initialized once by SimulationManager / GameManager.
-        // ECSManager.Init();
-
-        rnd = seed.HasValue ? new System.Random(seed.Value) : new System.Random();
+        rnd = new System.Random();
 
         InputCount = inputCount;
         OutputCount = outputCount;
@@ -27,33 +25,28 @@ public class Brainframe
         bias = biasValue;
         p = sigmoidValue;
 
-        // Create entity and wiring of layers/components (mirrors ECSBootstrap.Start)
         EntityId = ECSManager.CreateEntity();
 
-        // Input layer: [inputCount, inputCount]
+        // input layer (last column reserved for bias)
         float[,] inputWeights = new float[inputCount, inputCount];
         FillRandom(inputWeights);
-        var inputLayer = new Layer(inputCount, inputWeights);
-        ECSManager.AddComponent<InputLayerComponent>(EntityId, new InputLayerComponent(inputLayer));
+        ECSManager.AddComponent<InputLayerComponent>(EntityId, new InputLayerComponent(new Layer(inputCount, inputWeights)));
 
-        // Filter out non-positive hidden sizes so we don't create zero-width layers that break the network.
-        var positiveHiddenSizes = new System.Collections.Generic.List<int>();
-        foreach (var s in HiddenLayerSizes)
-        {
-            if (s > 0) positiveHiddenSizes.Add(s);
-        }
+        // filter out non-positive hidden sizes
+        var positive = new System.Collections.Generic.List<int>();
+        foreach (var s in HiddenLayerSizes) if (s > 0) positive.Add(s);
 
-        // Hidden layers: each weights array [neurons, prevSize]
-        Layer[] hiddenLayers = new Layer[positiveHiddenSizes.Count];
+        // create hidden layers
+        Layer[] hiddenLayers = new Layer[positive.Count];
         int prevSize = inputCount;
         int highest = 0;
-        for (int h = 0; h < positiveHiddenSizes.Count; h++)
+        for (int i = 0; i < positive.Count; i++)
         {
-            int neurons = positiveHiddenSizes[h];
+            int neurons = positive[i];
             float[,] w = new float[neurons, prevSize];
             FillRandom(w);
-            hiddenLayers[h] = new Layer(neurons, w);
-            prevSize = neurons;
+            hiddenLayers[i] = new Layer(neurons, w);
+            prevSize = Math.Max(1, neurons);
             if (neurons > highest) highest = neurons;
         }
 
@@ -61,32 +54,23 @@ public class Brainframe
         hiddenComp.SetHighestLayerSize();
         ECSManager.AddComponent<HiddenLayerComponent>(EntityId, hiddenComp);
 
-        // Output layer: [outputCount, prevSize]
-        // prevSize will be inputCount if there are no hidden layers (correct)
-        if (prevSize <= 0)
-        {
-            // Defensive: ensure output layer has at least one input column (fall back to inputCount)
-            prevSize = Math.Max(1, inputCount);
-        }
-
+        // ensure prevSize is at least 1 before building output weights
+        prevSize = Math.Max(1, prevSize);
         float[,] outputWeights = new float[outputCount, prevSize];
         FillRandom(outputWeights);
-        var outputLayer = new Layer(outputCount, outputWeights);
-        ECSManager.AddComponent<OutputLayerComponent>(EntityId, new OutputLayerComponent(outputLayer));
+        ECSManager.AddComponent<OutputLayerComponent>(EntityId, new OutputLayerComponent(new Layer(outputCount, outputWeights)));
 
         ECSManager.AddComponent<BiasComponent>(EntityId, new BiasComponent(biasValue));
         ECSManager.AddComponent<SigmoidComponent>(EntityId, new SigmoidComponent(sigmoidValue));
 
-        // Initial inputs
+        // initial inputs
         float[] initialInputs = new float[inputCount];
         for (int i = 0; i < inputCount; i++) initialInputs[i] = (i == 0) ? 1f : 0f;
         ECSManager.AddComponent<InputComponent>(EntityId, new InputComponent(initialInputs, initialInputs.Length));
 
-        // Initial output buffer: allocate at least highest hidden size (Brain_System will resize as needed)
+        // allocate output buffer at least as large as highest hidden layer (or input/output)
         int outSize = Math.Max(highest, Math.Max(inputCount, outputCount));
         ECSManager.AddComponent<OutputComponent>(EntityId, new OutputComponent(new float[outSize]));
-
-        // Add active flag component (default enabled)
         ECSManager.AddComponent<ActiveBrainComponent>(EntityId, new ActiveBrainComponent(true));
     }
 
@@ -99,52 +83,57 @@ public class Brainframe
 
     // Set input vector for this brain
     public void SetInputs(float[] inputs)
-    {
-        try
-        {
-            var ic = ECSManager.GetComponent<InputComponent>(EntityId);
-            if (ic != null)
-            {
-                ic.inputs = inputs;
-                ic.size = inputs?.Length ?? 0;
-            }
-        }
-        catch (Exception)   
-        {
-            // intentionally silent; caller should ensure ECS components exist
-        }
+    {  
+        var ic = ECSManager.GetComponent<InputComponent>(EntityId);
+
+        ic.inputs = inputs;
+        ic.size = inputs?.Length ?? 0;            
     }
 
     // Read outputs computed by Brain_System
     public float[] GetOutputs()
-    {
-        try
-        {
-            var oc = ECSManager.GetComponent<OutputComponent>(EntityId);
-            return oc?.output;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+    {      
+         var oc = ECSManager.GetComponent<OutputComponent>(EntityId);
+         return oc?.output;
+    
     }
 
     // Enable or disable this brain (Brain_System will skip disabled brains)
     public void SetActive(bool active)
     {
-        try
-        {
-            var ac = ECSManager.GetComponent<ActiveBrainComponent>(EntityId);
-            if (ac != null) ac.Active = active;
-        }
-        catch (Exception)
-        {
-        }
+    
+        var ac = ECSManager.GetComponent<ActiveBrainComponent>(EntityId);
+        if (ac != null) ac.Active = active;
+     
     }
 
-    // Convenience static wrapper to advance ECS systems (call once per frame)
+    
     public static void TickAll(float deltaTime)
     {
-        //ECSManager.Tick(deltaTime);
+       
+    }
+}
+
+public class BrainModel
+{
+    public int InputCount { get; }
+    public int[] HiddenLayers { get; }
+    public int OutputCount { get; }
+    public float Bias { get; }
+    public float Sigmoid { get; }
+
+
+    public BrainModel(int inputCount, int[] hiddenLayers, int outputCount, float bias = 1f, float sigmoid = 1)
+    {
+        InputCount = inputCount;
+        HiddenLayers = hiddenLayers ?? Array.Empty<int>();
+        OutputCount = outputCount;
+        Bias = bias;
+        Sigmoid = sigmoid;
+    }
+
+    public Brainframe CreateBrain()
+    {
+        return new Brainframe(InputCount, HiddenLayers, OutputCount, Bias, Sigmoid);
     }
 }

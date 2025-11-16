@@ -73,8 +73,6 @@ public class HerbMoveToFoodState : State
             float out0 = outputs.Length > 0 ? outputs[0] : 0f;
             float out1 = outputs.Length > 1 ? outputs[1] : 0f;
 
-            Debug.Log($"Outputs[0]: {out0}  Outputs[1]: {out1}");
-
             int movementPerTurn = 0;
             if (out0 > moveUtil.positiveHalf)
             {
@@ -93,8 +91,6 @@ public class HerbMoveToFoodState : State
                 movementPerTurn = 1;
             }
 
-            Debug.Log($"[HerbMoveToFoodState] movementPerTurn={movementPerTurn}");
-
             // Determine direction from second output and apply movement step-by-step.
             Vector2Int dir = moveUtil.GetDir(out1);
 
@@ -110,13 +106,11 @@ public class HerbMoveToFoodState : State
 
                 Vector2Int current = graphPos.GetCoordinate();
                 Vector2Int newPos = new Vector2Int(current.x + dir.x, current.y + dir.y);
-                Debug.Log("New Position: " + newPos);
 
                 // clamp to map bounds
                 newPos.x = Mathf.Clamp(newPos.x, minX, maxX);
                 newPos.y = Mathf.Clamp(newPos.y, minY, maxY);
 
-                Debug.Log("New Position after clamp: " + newPos);
                 // call provided onMove (Herbivore.SetPosition) to update agent position and graph node
                 onMove?.Invoke(newPos);
 

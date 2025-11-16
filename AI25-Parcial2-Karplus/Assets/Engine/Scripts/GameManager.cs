@@ -37,7 +37,7 @@ namespace KarplusParcial1.Management
         [SerializeField] Material foodMaterial;
 
         [SerializeField] int populationSize = 50;
-        [SerializeField] int turnsPerGeneration = 30;
+        [SerializeField] int turnsPerGeneration = 50;
 
         private volatile bool voronoiNeedsUpdate = false;
 
@@ -49,11 +49,9 @@ namespace KarplusParcial1.Management
             GV = new GraphView();
             SM = new SimulationManager();
 
-            // initialize ECS and systems once, here
-            SM.Init();
-
-            // create testBrain AFTER ECS is initialized
-            testBrain = new Brainframe(4, new int[] { 0 }, 2);
+            // 1- initialize ECS first
+            // 2- THEN create brains that rely on ECS being initialized
+            SM.Init(turnsPerGeneration);
 
             GV.graph = graph;
             GV.mapSize = mapDimensions;
@@ -65,31 +63,13 @@ namespace KarplusParcial1.Management
             ColorWithVoronoi();
             ColorFoods();
 
-            SpawnHerbivore();
-            //SpawnCaravan();
+            SpawnPopulation(populationSize);
         }
 
         private void Update()
         {
             SM.Tick(Time.deltaTime);
-
-            // quick check for your testBrain
-            if (testBrain != null)
-            {
-                try
-                {
-                    var outputs = testBrain.GetOutputs();
-                    string outStr = outputs != null && outputs.Length > 0 ? string.Join(", ", outputs) : "null/empty";
-                    Debug.Log($"[GameManager] testBrain Entity={testBrain.EntityId} outputs=[{outStr}]");
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogWarning($"[GameManager] testBrain debug failed: {ex.Message}");
-                }
-            }
-
-            if (voronoiNeedsUpdate)
-            {
+            if (voronoiNeedsUpdate){
                 voronoiNeedsUpdate = false;
                 if (GV != null)
                 {
@@ -97,7 +77,6 @@ namespace KarplusParcial1.Management
                     ColorFoods();
                 }
             }
-
         }
 
         private void OnDestroy()
@@ -123,15 +102,31 @@ namespace KarplusParcial1.Management
             cam.orthographicSize = Mathf.Max(sizeX, sizeY) + 1f;
         }
 
-        public void SpawnHerbivore()
+        public void SpawnPopulation(int count)
         {
-            GameObject instance = Instantiate(herbivorePrefab, new Vector3(0, 0, 0), Quaternion.identity);
-            var h = instance.GetComponent<HerbView>();
-            if (h != null)
+            int width = Math.Max(1, mapDimensions.x);
+            for (int i = 0; i < count; i++)
             {
-                h.CreateAgent(SM, GV, null, testBrain, null, null);
-                SM.RegisterAgent(h.herb);
+                int x = i % width;
+                int y = 0; // bottom row
+                Vector2Int coord = new Vector2Int(x, y);
+                Vector3 worldPos = new Vector3(coord.x * tileSpacing, coord.y * tileSpacing, 0f);
+
+                GameObject instance = Instantiate(herbivorePrefab, new Vector3(0, 0, 0), Quaternion.identity);
+                var h = instance.GetComponent<HerbView>();
+                if (h != null)
+                {
+                    Brainframe moveBrain = new Brainframe(4, new int[] { 0 }, 2);
+                    h.CreateAgent(SM, GV, null, moveBrain, null, null);
+                    h.herb.SetPosition(coord);
+                    SM.RegisterAgent(h.herb);
+                }
             }
+        }
+
+        public void SpawnHerbivore()
+        {           
+           
         }    
 
         public void InstantiateTiles()

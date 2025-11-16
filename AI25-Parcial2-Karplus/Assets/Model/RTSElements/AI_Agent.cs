@@ -49,6 +49,16 @@ namespace KarplusParcial1.RTSElements
             fsm = new FSM<States, Flags>(States.MoveToFood);
         }
 
+        public AI_Agent(SimulationManager sm, GraphView gv, BrainModel model)
+        {
+            SM = sm;
+            GV = gv;
+            BF = model?.CreateBrain();
+            graphPos.SetCoordinate(new Vector2Int(0, 0));
+
+            fsm = new FSM<States, Flags>(States.MoveToFood);
+        }
+
         public abstract void Reset();
         public abstract void Update(float deltaTime);
         public abstract void ChooseNextState(float[] outputs);
@@ -71,25 +81,19 @@ namespace KarplusParcial1.RTSElements
             if (x > positiveHalf)
             {
                 dir = new Vector2Int(1, 0);
-                Debug.Log("Right move");
             }
             else if (x < positiveHalf && x > 0)
             {
                 dir = new Vector2Int(-1, 0);
-                Debug.Log("Left Move");
             }
             else if (x < 0 && x < negativeHalf)
             {
                 dir = new Vector2Int(0, 1);
-                Debug.Log("Up Move");
             }
             else if (x < negativeHalf)
             {
                 dir = new Vector2Int(0, -1);
-                Debug.Log("Down Move");
-
             }
-
             return dir;
         }
     }
