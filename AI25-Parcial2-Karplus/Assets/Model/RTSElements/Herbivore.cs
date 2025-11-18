@@ -23,6 +23,12 @@ namespace KarplusParcial1.RTSElements
         private Vector2Int nearestFoodPosition;
         private Food nearestFood;
 
+        // track best (minimum) distance to any food during the current epoch
+        private float bestDistance = float.MaxValue;
+
+        // fitness value computed at epoch end
+        public float Fitness { get; private set; } = 0f;
+
         // Pending move is set by states during FSM.Tick and applied by SimulationManager before the next ECS tick.
         private Vector2Int pendingMove;
         private bool moveRequested = false;
@@ -95,6 +101,10 @@ namespace KarplusParcial1.RTSElements
             currentFood = 0;
             eaten = false;
 
+            // reset epoch-tracking fitness state
+            bestDistance = float.MaxValue;
+            Fitness = 0f;
+
             fsm.ForceSetState(States.MoveToFood);
         }
 
@@ -119,8 +129,6 @@ namespace KarplusParcial1.RTSElements
             throw new System.NotImplementedException();
         }
 
-        // Minimal implementation: prepare inputs for brains each frame.
-        // Replace with your sensor/feature extraction code.
         public override void SettingBrainUpdate(float deltaTime)
         {
             if (moveToFoodBrain != null && moveToFoodBrain.InputCount > 0)
@@ -134,6 +142,14 @@ namespace KarplusParcial1.RTSElements
                 inputs[2] = nearestFood.x;
                 inputs[3] = nearestFood.y;
                 moveToFoodBrain.SetInputs(inputs);
+
+                // update bestDistance (closest approach during the epoch)
+                if (nearestFood != null)
+                {
+                    float dist = Vector2.Distance(new Vector2(graphPos.GetCoordinate().x, graphPos.GetCoordinate().y),
+                                                  new Vector2(nearestFood.x, nearestFood.y));
+                    bestDistance = Mathf.Min(bestDistance, dist);
+                }
             }
 
             if (BF != null && BF.InputCount > 0)
@@ -151,7 +167,17 @@ namespace KarplusParcial1.RTSElements
 
         public override void ApplyFitness()
         {
-            throw new System.NotImplementedException();
+            // compute fitness from bestDistance observed during the epoch
+            if (bestDistance == float.MaxValue)
+            {
+                // never saw a food point => zero fitness
+                Fitness = 0f;
+            }
+            else
+            {
+                // inverse-distance scoring: closer -> higher fitness in (0,1]
+                Fitness = 1f / (1f + bestDistance);
+            }
         }
     }
 }

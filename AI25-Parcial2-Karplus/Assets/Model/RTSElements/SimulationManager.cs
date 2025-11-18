@@ -1,8 +1,9 @@
-using Codice.CM.Common;
+
 using KarplusParcial1.RTSElements;
+using KarplusParcial1.Graph;
 using System;
 using System.Collections.Generic;
-using UnityEditor.PackageManager;
+
 using UnityEngine;
 
 public class SimulationManager
@@ -24,6 +25,12 @@ public class SimulationManager
     public BrainModel MoveBrainModel { get; private set; }
     public BrainModel EatBrainModel { get; private set; }
 
+    // one GA instance per role (tweak params as needed)
+    private GeneticAlgorithm gaMain;
+    private GeneticAlgorithm gaMove;
+    private GeneticAlgorithm gaEscape;
+    private GeneticAlgorithm gaEat;
+
     public event Action<int> OnEpochEnded;
 
     public void Init(int turnsPerGen)
@@ -39,6 +46,12 @@ public class SimulationManager
         currentTurn = 0;
         generationNumber = 0;
         ConfigureDefaultModels();
+
+        // initialize simple GA instances (tweak elite/mutation params as desired)
+        gaMain = new GeneticAlgorithm(eliteCount: 1, mutationChance: 0.05f, mutationRate: 0.1f);
+        gaMove = new GeneticAlgorithm(eliteCount: 1, mutationChance: 0.05f, mutationRate: 0.1f);
+        gaEscape = new GeneticAlgorithm(eliteCount: 1, mutationChance: 0.05f, mutationRate: 0.1f);
+        gaEat = new GeneticAlgorithm(eliteCount: 1, mutationChance: 0.05f, mutationRate: 0.1f);
     }
 
     public void ConfigureDefaultModels(
@@ -47,7 +60,7 @@ public class SimulationManager
         BrainModel eat = null)
     {
         MainBrainModel = main ?? new BrainModel(6, new int[] { 8, 6 }, 4, bias: 1f, sigmoid: 1f);
-        MoveBrainModel = move ?? new BrainModel(4, new int[] { 6 }, 2, bias: 1f, sigmoid: 1f);
+        MoveBrainModel = move ?? new BrainModel(4, new int[] { 1 }, 2, bias: 1f, sigmoid: 1f);
         EatBrainModel = eat ?? new BrainModel(3, new int[] { 4 }, 1, bias: 1f, sigmoid: 1f);
     }
 
@@ -62,6 +75,30 @@ public class SimulationManager
     {
         if (agent == null) return;
         agents.Remove(agent);
+    }
+
+    public Herbivore SpawnHerbivore(GraphView gv, BrainModel mainModel = null, BrainModel moveModel = null, BrainModel eatModel = null)
+    {
+        if (MainBrainModel == null) ConfigureDefaultModels();
+
+        var mModel = mainModel ?? MainBrainModel;
+        var mvModel = moveModel ?? MoveBrainModel;
+        var eModel = eatModel ?? EatBrainModel;
+
+        // create brains with nondeterministic weights
+        var mainBrain = mModel?.CreateBrain();
+        var moveBrain = mvModel?.CreateBrain();
+        var escapeBrain = mvModel?.CreateBrain(); // reuse move model for escape if separate model not provided
+        var eatBrain = eModel?.CreateBrain();
+
+        if (mainBrain != null) mainBrains.Add(mainBrain);
+        if (moveBrain != null) moveToFoodBrains.Add(moveBrain);
+        if (escapeBrain != null) moveToEscapeBrains.Add(escapeBrain);
+        if (eatBrain != null) eatFoodBrains.Add(eatBrain);
+
+        var herb = new Herbivore(this, gv, mainBrain, moveBrain, escapeBrain, eatBrain);
+        RegisterAgent(herb);
+        return herb;
     }
 
     // Main per-frame tick: apply pending moves -> prepare inputs -> run ECS -> update FSMs
@@ -91,19 +128,15 @@ public class SimulationManager
             }
             currentTurn++;
         }
-        else {
-            Epoch();           
+        else
+        {
+            Epoch();
         }
-            // 0) APPLY pending moves requested by states during the previous frame.
-            // This ensures agent positions are updated before SettingBrainUpdate runs,
-            // so brains compute outputs based on the latest positions.
-            // 1) Let agents prepare their brain inputs (must happen BEFORE ECSManager.Tick)
-            // 2) advance all ECS systems (includes Brain_System) so outputs are produced
-            // 3) then update each agent's FSM (states can read brain.GetOutputs())
     }
 
-    void Epoch() {
-        //EpochHerbivores();
+    void Epoch()
+    {
+        EpochHerbivores();
     }
 
     void EpochHerbivores()
@@ -114,15 +147,105 @@ public class SimulationManager
         {
             agent.ApplyFitness();
         }
-        // 2) reset brains and FSMs for the next generation
+
+        // 2) perform per-role evolution
+        EvolveRole(mainBrains, MainBrainModel, gaMain, Role.Main);
+        EvolveRole(moveToFoodBrains, MoveBrainModel, gaMove, Role.MoveToFood);
+        EvolveRole(moveToEscapeBrains, MoveBrainModel, gaEscape, Role.MoveToEscape);
+        EvolveRole(eatFoodBrains, EatBrainModel, gaEat, Role.Eat);
+
+        // 3) reset brains and FSMs for the next generation
         ResetBrains();
-        // 3) increment generation number and reset current turn
+        // 4) increment generation number and reset current turn
         generationNumber++;
         currentTurn = 0;
-        // 4) notify listeners that the epoch has ended
+        // 5) notify listeners that the epoch has ended
         OnEpochEnded?.Invoke(generationNumber);
-        
+
         Debug.Log("[SimulationManager] EpochHerbivores: epoch ended for generation " + generationNumber);
+    }
+
+    enum Role { Main, MoveToFood, MoveToEscape, Eat }
+
+    // Build genomes from existing brains, attach fitness from owners, call GA, replace brains with offspring.
+    private void EvolveRole(List<Brainframe> brains, BrainModel model, GeneticAlgorithm ga, Role role)
+    {
+        if (brains == null || brains.Count == 0 || ga == null || model == null) return;
+
+        // build old genomes and fill fitness from owner agents
+        Genome[] oldGenomes = new Genome[brains.Count];
+        for (int i = 0; i < brains.Count; i++)
+        {
+            var b = brains[i];
+            var genes = b.ToGenome();
+            var g = new Genome(genes);
+
+            // find owner and get fitness
+            float fit = 0f;
+            switch (role)
+            {
+                case Role.Main:
+                    foreach (var a in agents)
+                    {
+                        if (a.BF != null && a.BF.EntityId == b.EntityId)
+                        {
+                            if (a is Herbivore h) fit = h.Fitness;
+                            break;
+                        }
+                    }
+                    break;
+                case Role.MoveToFood:
+                    foreach (var a in agents)
+                    {
+                        if (a is Herbivore hh && hh.moveToFoodBrain != null && hh.moveToFoodBrain.EntityId == b.EntityId)
+                        {
+                            fit = hh.Fitness;
+                            break;
+                        }
+                    }
+                    break;
+                case Role.MoveToEscape:
+                    foreach (var a in agents)
+                    {
+                        if (a is Herbivore hh && hh.moveToEscapeBrain != null && hh.moveToEscapeBrain.EntityId == b.EntityId)
+                        {
+                            fit = hh.Fitness;
+                            break;
+                        }
+                    }
+                    break;
+                case Role.Eat:
+                    foreach (var a in agents)
+                    {
+                        if (a is Herbivore hh && hh.eatFoodBrain != null && hh.eatFoodBrain.EntityId == b.EntityId)
+                        {
+                            fit = hh.Fitness;
+                            break;
+                        }
+                    }
+                    break;
+            }
+
+            g.fitness = fit;
+            oldGenomes[i] = g;
+        }
+
+        // run epoch
+        var newGenomes = ga.Epoch(oldGenomes);
+
+        if (newGenomes == null || newGenomes.Length == 0) return;
+
+        // deactivate old brains and replace with offspring (topology preserved)
+        foreach (var b in brains) b?.SetActive(false);
+        brains.Clear();
+
+        for (int i = 0; i < newGenomes.Length; i++)
+        {
+            var ng = newGenomes[i];
+            if (ng == null || ng.genome == null) continue;
+            var offspring = Brainframe.FromGenome(model, ng.genome);
+            if (offspring != null) brains.Add(offspring);
+        }
     }
 
     // Reset/deactivate all brains attached to registered agents (minimum viable)
@@ -145,68 +268,51 @@ public class SimulationManager
         Debug.Log("[SimulationManager] ResetBrains: all registered brains deactivated.");
     }
 
-    // Minimal epoch control placeholders
+    // simple placeholder: perform selection/crossover within same-role list and return new list
+    // kept for compatibility with other code; actual evolution is handled by EvolveRole now.
+    private List<Brainframe> CrossoverBrains(List<Brainframe> parents)
+    {
+        return parents;
+    }
+
+    // tear down created brains (deactivate)
+    public void DestroyCreatedBrains(bool clearAgents = false)
+    {
+        void DeactivateList(List<Brainframe> list)
+        {
+            foreach (var b in list) b?.SetActive(false);
+            list.Clear();
+        }
+
+        DeactivateList(mainBrains);
+        DeactivateList(moveToFoodBrains);
+        DeactivateList(moveToEscapeBrains);
+        DeactivateList(eatFoodBrains);
+
+        if (clearAgents) agents.Clear();
+    }
+
+    // Start an epoch by spawning N herbivores (convenience)
+    public void StartEpoch(int herbivoreCount, GraphView gv)
+    {
+        Debug.Log("[SimulationManager] StartEpoch: spawning " + herbivoreCount + " herbivores");
+        for (int i = 0; i < herbivoreCount; i++)
+        {
+            SpawnHerbivore(gv);
+        }
+        epochRunning = true;
+        currentTurn = 0;
+    }
+
     public void StartEpoch()
     {
         Debug.Log("[SimulationManager] StartEpoch");
-        // add epoch start logic here (spawn agents, enable initial brains, etc.)
     }
 
     public void StopEpoch()
     {
         Debug.Log("[SimulationManager] StopEpoch");
-        // add epoch stop logic here (collect metrics, disable systems, etc.)
+        DestroyCreatedBrains(clearAgents: false);
+        epochRunning = false;
     }
 }
-
- // === DEBUG: verify OutputComponent exists and print outputs for each agent's brains ===
-//        try
-//{
-//    for (int i = 0; i < agents.Count; i++)
-//    {
-//        var agent = agents[i];
-//        if (agent == null) continue;
-
-//        // main agent Brainframe (AI_Agent.BF)
-//        var bf = agent.BF;
-//        if (bf != null)
-//        {
-//            bool hasOutComp = false;
-//            try { hasOutComp = ECSManager.ContainsComponent<OutputComponent>(bf.EntityId); } catch { }
-//            var outputs = bf.GetOutputs();
-//            string outStr = outputs != null && outputs.Length > 0 ? string.Join(", ", outputs) : "null/empty";
-//            Debug.Log($"[SimulationManager] Agent[{i}] {agent.GetType().Name} BF Entity={bf.EntityId} HasOutputComp={hasOutComp} outputs=[{outStr}]");
-//        }
-
-//        // if agent is Herbivore, check its state brains too
-//        if (agent is Herbivore herb)
-//        {
-//            var mBrain = herb.moveToFoodBrain;
-//            if (mBrain != null)
-//            {
-//                bool hasOutComp = false;
-//                try { hasOutComp = ECSManager.ContainsComponent<OutputComponent>(mBrain.EntityId); } catch { }
-//                var outputs = mBrain.GetOutputs();
-//                string outStr = outputs != null && outputs.Length > 0 ? string.Join(", ", outputs) : "null/empty";
-//                Debug.Log($"[SimulationManager] Herbivore[{i}] moveToFoodBrain Entity={mBrain.EntityId} HasOutputComp={hasOutComp} outputs=[{outStr}]");
-//            }
-//            var eBrain = herb.eatFoodBrain;
-//            if (eBrain != null)
-//            {
-//                bool hasOutComp = false;
-//                try { hasOutComp = ECSManager.ContainsComponent<OutputComponent>(eBrain.EntityId); } catch { }
-//                var outputs = eBrain.GetOutputs();
-//                string outStr = outputs != null && outputs.Length > 0 ? string.Join(", ", outputs) : "null/empty";
-//                Debug.Log($"[SimulationManager] Herbivore[{i}] eatFoodBrain Entity={eBrain.EntityId} HasOutputComp={hasOutComp} outputs=[{outStr}]");
-//            }
-//            var escBrain = herb.moveToEscapeBrain;
-//            if (escBrain != null)
-//            {
-//                bool hasOutComp = false;
-//                try { hasOutComp = ECSManager.ContainsComponent<OutputComponent>(escBrain.EntityId); } catch { }
-//                var outputs = escBrain.GetOutputs();
-//                string outStr = outputs != null && outputs.Length > 0 ? string.Join(", ", outputs) : "null/empty";
-//                Debug.Log($"[SimulationManager] Herbivore[{i}] moveToEscapeBrain Entity={escBrain.EntityId} HasOutputComp={hasOutComp} outputs=[{outStr}]");
-//            }
-//        }
-//    }

@@ -110,4 +110,24 @@ using System.Threading.Tasks;
         {
             return components[typeof(ComponentType)][entityID] as ComponentType;
         }
+
+        // DestroyEntity: remove all components tied to the entity, dispose them, remove response flags and dispose the entity.
+        public static void DestroyEntity(uint entityID)
+        {
+            // Remove and dispose components for this entity across all registered component types
+            foreach (var kv in components)
+            {
+                var compDict = kv.Value;
+                if (compDict.TryRemove(entityID, out var comp))
+                {
+                    comp.Dispose();
+                }
+            }            
+            response.TryRemove(entityID, out _);
+
+            if (entities.TryRemove(entityID, out var entity))
+            {
+                entity.Dispose();
+            }
+        }
     }
