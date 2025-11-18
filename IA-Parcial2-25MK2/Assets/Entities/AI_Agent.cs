@@ -1,0 +1,67 @@
+﻿using IA_Library_MK2.FSM;
+using IA_Library_MK2.NN;
+using IA_Library_MK2.Grid;
+using MKUtil;
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Text;
+
+namespace IA_Library_MK2.Entities
+{
+    public abstract class AI_Agent
+    {
+        public enum States
+        {
+            MoveToFood,
+            MoveEscape,
+            Eating,
+            Dead,
+            Carcass
+        }
+
+        public enum Flags
+        {
+            OnTransitionMoveToEat,
+            OnTransitionMoveEscape,
+            OnTransitionEat,
+            OnTransitionDeath,
+            OnTransitionCorpse,
+        }
+
+        public NeuralNetwork stateBrain;
+        public BrainModel BF;
+
+        protected FSM<States, Flags> fsm;
+
+        protected Simulation SM;
+
+        protected MKGrid grid;
+        public Vector2 position;
+
+
+        public bool eaten = false;
+        public int maxFood;
+        public int currentFood;
+
+        public AI_Agent(Simulation sm, MKGrid g, NeuralNetwork main)
+        {   
+            grid = g;
+            SM = sm;
+            stateBrain = main;
+
+            fsm = new FSM<States, Flags>();
+            fsm.ForcedState(States.MoveToFood);
+        }
+
+        public abstract void Reset();
+        public abstract void Update(float deltaTime);
+        public abstract void ChooseNextState(float[] outputs);
+        public abstract void MoveTo(Vector2 direction);
+        public abstract Vector2 GetNearestFoodPosition();
+        public abstract void SettingBrainUpdate(float deltaTime);
+        public abstract void SetEatState(bool state);
+        public abstract void ApplyFitness();
+
+    }
+}

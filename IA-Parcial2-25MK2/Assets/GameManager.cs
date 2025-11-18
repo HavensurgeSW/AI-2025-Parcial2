@@ -5,6 +5,7 @@ using IA_Library_MK2.NN;
 using IA_Library_MK2;
 using MKUtil;
 using System.Collections.Generic;
+using IA_Library_MK2.Entities;
 
 public class GameManager : MonoBehaviour
 {
@@ -14,6 +15,9 @@ public class GameManager : MonoBehaviour
     [SerializeField]float cellSize = 1.0f;
 
     [SerializeField] int maxTurnsPerGen = 50;
+
+    [SerializeField] Mesh cube;
+    [SerializeField] Material herbMaterial;
 
     BrainModel herbStateBrain;
     BrainModel herbMoveBrain;
@@ -25,7 +29,9 @@ public class GameManager : MonoBehaviour
     {
         MKGrid grid = new MKGrid(ConvertToMKVec2(gridSize), cellSize);
 
+        herbStateBrain = new BrainModel(2, new int[] { 1}, 1, herbBias, herbP);
         herbMoveBrain = new BrainModel(4, new int[] { }, 2,herbBias, herbP);
+
 
         List<BrainModel> herbData = new List<BrainModel>();
         herbData.Add(herbStateBrain);
@@ -36,7 +42,35 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
-        
+        simulation.UpdateSimulation(Time.deltaTime);
+    }
+
+    private void OnRenderObject()
+    {
+        DrawEntities();
+    }
+
+    private void DrawEntities()
+    {
+        foreach (Herbivore agent in simulation.herbivores)
+        {
+            if (agent.lives <= 0)
+            {
+               // DrawSquare(new Vector3(agent.position.x, agent.position.y, 0), deadHerbivoreMaterial, 1);
+            }
+            else
+            {
+                DrawSquare(new Vector3(agent.position.x, agent.position.y, 0), herbMaterial, 1);
+            }
+        }
+    }
+
+    private void DrawSquare(Vector3 position, Material color, float squareSize)
+    {
+        color.SetPass(0);
+        Matrix4x4 matrix =
+            Matrix4x4.TRS(position, Quaternion.identity, new Vector3(squareSize, squareSize, squareSize));
+        Graphics.DrawMeshNow(cube, matrix);
     }
 
     Vector2Int ConvertToUnityVec2(MKUtil.Vector2 vec) { 

@@ -1,0 +1,157 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Runtime.CompilerServices;
+using System.Text;
+using IA_Library_MK2.Entities;
+using MKUtil;
+
+namespace IA_Library_MK2.Grid
+{
+    public class MKGrid
+    {
+        public Vector2 gridSize;
+        public float cellSize;
+
+        public List<Plant> plants = new List<Plant>();
+
+        private Random random = new Random();
+        public MKGrid(Vector2 gridSize, float cellSize)
+        {
+            this.gridSize = gridSize;
+            this.cellSize = cellSize;
+        }
+        public MKGrid(int x, int y, float cellsize) {
+            gridSize.x = x;
+            gridSize.y = y;
+            cellSize = cellsize;
+        }
+
+        public Vector2 GetRandomValuePositionGrid()
+        {
+            int xIndex = random.Next(0, (int)gridSize.x);
+            int yIndex = random.Next(0, (int)gridSize.y);
+
+            float x = xIndex * cellSize + cellSize / 2;
+            float y = yIndex * cellSize + cellSize / 2;
+
+            return new Vector2((int)x, (int)y);
+        }
+
+        public Vector2 GetRandomCellIndex()
+        {
+            int xIndex = random.Next(0, (int)gridSize.x);
+            int yIndex = random.Next(0, (int)gridSize.y);
+            return new Vector2(xIndex, yIndex);
+        }
+
+        void CreatePlants() { 
+            
+        }
+
+        public void AddPlant(Plant plant)
+        {
+           plants.Add(plant);
+        }
+
+        public bool RemovePlant(Plant plant)
+        {
+            return plants.Remove(plant);
+        }
+
+        public List<Vector2> GetPlantPositions()
+        {
+            List<Vector2> positions = new List<Vector2>(plants.Count);
+            foreach (var p in plants)
+            {
+                positions.Add(p.Position);
+            }
+            return positions;
+        }
+
+        public Plant GetNearestPlant(Vector2 position)
+        {
+            Plant best = null;
+            double bestDistSq = double.MaxValue;
+
+            foreach (var plant in plants)
+            {
+                var dx = plant.Position.x - position.x;
+                var dy = plant.Position.y - position.y;
+                double distSq = (double)dx * dx + (double)dy * dy;
+
+                if (distSq < bestDistSq)
+                {
+                    bestDistSq = distSq;
+                    best = plant;
+                }
+            }
+
+            return best;
+        }        
+    }
+}
+
+namespace MKUtil {
+    public struct Vector2
+    {
+        public int x;
+        public int y;
+        public Vector2(int x, int y)
+        {
+            this.x = x;
+            this.y = y;
+        }
+    }
+
+    public static class MKMath
+    {
+        public static float Sigmoid(float a, float p)
+        {
+            return (float)Math.Tanh(a / p);
+        }
+        public static int Clamp(int value, int min, int max)
+        {
+            if (value < min)
+            {
+                value = min;
+            }
+            else if (value > max)
+            {
+                value = max;
+            }
+
+            return value;
+        }
+    }
+
+
+    public class MoveUtil
+    {
+        public float positiveHalf;
+        public float negativeHalf;
+
+        public Vector2 GetDir(float x)
+        {
+            Vector2 dir = new Vector2();
+            if (x > positiveHalf)
+            {
+                dir = new Vector2(1, 0);
+            }
+            else if (x < positiveHalf && x > 0)
+            {
+                dir = new Vector2(-1, 0);
+            }
+            else if (x < 0 && x < negativeHalf)
+            {
+                dir = new Vector2(0, 1);
+            }
+            else if (x < negativeHalf)
+            {
+                dir = new Vector2(0, -1);
+            }
+            return dir;
+        }
+    }
+}
+    
