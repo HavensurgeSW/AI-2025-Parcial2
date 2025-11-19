@@ -65,6 +65,11 @@ namespace IA_Library_MK2.NN
             return AddNeuronLayer(layers[layers.Count - 1].OutputsCount, neuronsCount, bias, p);
         }
 
+        public void ResetFitness()
+        {
+            fitness = 1;
+        }
+
         private bool AddNeuronLayer(int inputsCount, int neuronsCount, float bias, float p)
         {
             if (layers.Count > 0 && layers[layers.Count - 1].OutputsCount != inputsCount)

@@ -11,10 +11,11 @@ namespace IA_Library_MK2
 {
     public class Simulation
     {
-        MKGrid grid;
+        public MKGrid grid;
         int maxHerbivores = 50;
 
         int maxTurnsPerGen = 50;
+        int currentGeneration = 1;
         int currentTurn = 0;
 
         private Dictionary<uint, NeuralNetwork> entities = new Dictionary<uint, NeuralNetwork>();
@@ -26,6 +27,11 @@ namespace IA_Library_MK2
         List<BrainModel> herbModel;
         NeuralData herbStateBrainData;
         NeuralData herbMoveBrainData;
+        int survivingHerbs = 0;
+        float averageHerbFitness = 0f;
+
+        //Epoch stuff
+        List<NeuralData> data = new List<NeuralData>();
 
         public Simulation(MKGrid grid, int maxTurns, List<BrainModel> herbModels, List<BrainModel> carnNovels = null,
             List < BrainModel > scavModels = null)
@@ -50,11 +56,63 @@ namespace IA_Library_MK2
             }
             else
             {
-                //Epoch
+                Epoch();
                 //NewCreation
             }
         }
 
+        private void Epoch()
+        {
+            foreach (NeuralData DNA in data) {
+                DNA.generationCount = currentGeneration;
+            }
+            EpochHerbivores();
+        }
+        private void EpochHerbivores()
+        {
+            int count = 0;
+            float totalFitness = 0f;
+
+            foreach (Herbivore current in herbivores)
+            {
+                current.ApplyFitness();
+
+                if (current.lives > 0 && current.hasEaten)
+                {
+                    count++;
+                }
+                else
+                {
+                    current.stateBrain.ResetFitness();
+                    current.moveFoodBrain.ResetFitness();
+                    //current.eatBrain.ResetFitness();
+                    //current.moveToEscapeBrain.ResetFitness();
+                }
+
+                totalFitness += current.stateBrain.fitness;
+            }
+
+            survivingHerbs = count;
+
+            bool isGenerationDead = (count <= 1);
+            averageHerbFitness = count < 1 ? 0f : totalFitness / herbivores.Count;
+
+            EpochSingle(herbStateBrain, isGenerationDead, herbStateBrainData);
+            EpochSingle(herbMoveBrain, isGenerationDead, herbMoveBrainData);
+            //EpochSingle(herbivoreMoveEscapeBrain, isGenerationDead, HeMoveEscapeBrain);
+            //EpochSingle(herbivoreEatBrain, isGenerationDead, HeEatBrain);
+        }
+        void EpochSingle(List<NeuralNetwork> brains, bool exctinct, NeuralData brainData) {
+            Genome[] newGenomes = GeneticAlgorithm.Epoch(GetGenomes(brains), brainData, force);
+            data.lastGenome = newGenomes;
+
+            for (int i = 0; i < brains.Count; i++)
+            {
+                brains[i] = new Brain.Brain(data.brainStructure);
+                brains[i].SetWeights(newGenomes[i].genome);
+            }
+
+        }
         void CreateEntities()
         {
             System.Random r = new System.Random();

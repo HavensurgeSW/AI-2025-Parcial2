@@ -4,7 +4,6 @@ using System.Text;
 
 namespace IA_Library_MK2.NN
 {
-
     public class NeuralData
     {
         public float totalFitness = 0;

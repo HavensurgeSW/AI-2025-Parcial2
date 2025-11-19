@@ -18,13 +18,14 @@ namespace IA_Library_MK2.Entities
         Plant()
         {
             currentFood = maxFood;
+            position = new Vector2(0, 0);
         }
 
         public Plant(Vector2 position)
         {
             this.maxFood = 5;
             this.currentFood = maxFood;
-            this.Position = position;
+            this.position = position;
         }
 
         public int Eat(int amount)

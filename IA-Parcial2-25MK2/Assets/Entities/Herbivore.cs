@@ -18,6 +18,7 @@ namespace IA_Library_MK2.Entities
 
         int maxMovesPerTurn = 3;
         public int lives = 3;
+        public bool hasEaten = false;
 
 
         public Herbivore(Simulation sm, MKGrid grid, NeuralNetwork StateBrain, NeuralNetwork moveToFoodBrain) : base(sm, grid, StateBrain)

@@ -14,10 +14,11 @@ public class GameManager : MonoBehaviour
     [SerializeField]Vector2Int gridSize = new Vector2Int(50, 50);
     [SerializeField]float cellSize = 1.0f;
 
-    [SerializeField] int maxTurnsPerGen = 50;
+    [SerializeField] int maxTurnsPerGen = 1000;
 
     [SerializeField] Mesh cube;
     [SerializeField] Material herbMaterial;
+    [SerializeField] Material plantMaterial;
 
     BrainModel herbStateBrain;
     BrainModel herbMoveBrain;
@@ -52,6 +53,11 @@ public class GameManager : MonoBehaviour
 
     private void DrawEntities()
     {
+        foreach (Plant plant in simulation.grid.plants)
+        {
+            DrawSquare(new Vector3(plant.position.x, plant.position.y, 0), plantMaterial, 1);
+        }
+
         foreach (Herbivore agent in simulation.herbivores)
         {
             if (agent.lives <= 0)
