@@ -20,6 +20,10 @@ namespace IA_Library_MK2.Entities
         public int lives = 3;
         public bool hasEaten = false;
 
+        public Herbivore() : base()
+        {
+
+        }
 
         public Herbivore(Simulation sm, MKGrid grid, NeuralNetwork StateBrain, NeuralNetwork moveToFoodBrain) : base(sm, grid, StateBrain)
         {
@@ -58,6 +62,7 @@ namespace IA_Library_MK2.Entities
             stateBrain.fitnessMultiplier = 1.0f;
             stateBrain.fitnessReward = 0f;
             //stateBrain.fitnessReward += eatBrain.FitnessReward + moveFoodBrain.fitnessReward + moveToEscapeBrain.FitnessReward; PENDING añadir los otros cerebros
+            Debug.Log("MoveFood Brain Fitness Reward: " + moveFoodBrain.fitnessReward);
             stateBrain.fitnessReward += moveFoodBrain.fitnessReward;
 
             //stateBrain.fitnessMultiplier += eatBrain.FitnessMultiplier + moveToFoodBrain.FitnessMultiplier + moveToEscapeBrain.FitnessMultiplier;
@@ -73,6 +78,16 @@ namespace IA_Library_MK2.Entities
         public override MKUtil.Vector2 GetNearestFoodPosition()
         {
             return SM.GetNearestPlantPosition(position);
+        }
+
+        public void SetNearestPlant(Plant plant)
+        {
+            nearestFood = plant;
+        }   
+
+        public void SetNearestPlantPosition(MKUtil.Vector2 pos)
+        {
+            nearestFoodPosition = pos;
         }
 
         public override void MoveTo(MKUtil.Vector2 direction)
@@ -129,8 +144,10 @@ namespace IA_Library_MK2.Entities
             nearestFoodPosition = new MKUtil.Vector2((int)centerWorldX, (int)centerWorldY);
 
             // normalized center inputs (should be ~0.5)
-            inputs[2] = centerWorldX / gridW;
-            inputs[3] = centerWorldY / gridH;
+            inputs[2] = 24;
+            inputs[3] = 24;
+
+            Debug.Log("Inputs 2 and 3: " + inputs[2]+" " + inputs[3]);
 
             moveFoodBrain.inputs = inputs;
         }

@@ -90,18 +90,17 @@ namespace IA_Library_MK2.Entities
                     if (distanceFromFood<=previousDistance)
                     {
                         brain.fitnessReward += 2;
-                        brain.fitnessMultiplier += 0.10f;
-                        UnityEngine.Debug.Log("Getting closer to food, fitness: "+brain.fitnessReward);
+                        brain.fitnessMultiplier += 0.10f;                             
                     }
                     else
                     {
-                        brain.fitnessMultiplier -= 0.05f;
+                        brain.fitnessMultiplier -= 0.10f;                  
                     }
 
                     previousDistance = distanceFromFood;
-
+                    UnityEngine.Debug.Log(newPos.x + " "+ newPos.y);
                 }
-                    UnityEngine.Debug.Log("Current Fitness: "+ brain.fitness);
+                
             });
             return behaviour;
         }

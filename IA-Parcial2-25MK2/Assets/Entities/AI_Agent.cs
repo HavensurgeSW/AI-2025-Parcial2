@@ -44,6 +44,9 @@ namespace IA_Library_MK2.Entities
         public int maxFood;
         public int currentFood;
 
+        public AI_Agent()
+        {
+        }
         public AI_Agent(Simulation sm, MKGrid g, NeuralNetwork main)
         {   
             grid = g;

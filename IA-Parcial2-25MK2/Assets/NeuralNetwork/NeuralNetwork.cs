@@ -23,6 +23,7 @@ namespace IA_Library_MK2.NN
 
         public NeuralNetwork()
         {
+
         }   
         public NeuralNetwork(NeuralNetwork brain)
         {

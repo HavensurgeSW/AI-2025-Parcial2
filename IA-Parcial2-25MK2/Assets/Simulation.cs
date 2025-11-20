@@ -172,9 +172,11 @@ namespace IA_Library_MK2
             bool isGenerationDead = (count <= 1);
             averageHerbFitness = count < 1 ? 0f : totalFitness / herbivores.Count;
 
+            Debug.Log("Fitness before EpochSingle: " + totalFitness);
             // Epoch only the movement brains (we're training moveFoodBrain only)
             // Do not epoch herbStateBrain if you don't want it in the GA population.
             EpochSingle(herbMoveBrain, isGenerationDead, herbMoveBrainData);
+            //EpochSingle(herbStateBrain, isGenerationDead, herbStateBrainData);
         }
         void EpochSingle(List<NeuralNetwork> brains, bool exctinct, NeuralData brainData) {
             Genome[] newGenomes = GenAl.Epoch(GeneticAlgorithm.GetGenomes(brains));
