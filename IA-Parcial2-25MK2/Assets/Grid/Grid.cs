@@ -88,7 +88,9 @@ namespace IA_Library_MK2.Grid
             }
 
             return best;
-        }        
+        }
+
+        
     }
 }
 
@@ -123,6 +125,11 @@ namespace MKUtil {
 
             return value;
         }
+
+        public static float GetLinearDistanceFrom(Vector2 origin, Vector2 target)
+        {
+            return (float)Math.Sqrt(Math.Pow(target.x - origin.x, 2) + Math.Pow(target.y - origin.y, 2));
+        }
     }
 
 
@@ -154,4 +161,5 @@ namespace MKUtil {
         }
     }
 }
+
     

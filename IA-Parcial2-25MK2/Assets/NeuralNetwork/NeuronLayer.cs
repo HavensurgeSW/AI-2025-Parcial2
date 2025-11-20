@@ -49,5 +49,33 @@ namespace IA_Library_MK2.NN
 
             outputs = new float[neurons.Length];
         }
+
+        public float[] GetWeights()
+        {
+            float[] weights = new float[totalWeights];
+            int id = 0;
+
+            for (int i = 0; i < neurons.Length; i++)
+            {
+                float[] ws = neurons[i].GetWeights();
+
+                for (int j = 0; j < ws.Length; j++)
+                {
+                    weights[id] = ws[j];
+                    id++;
+                }
+            }
+
+            return weights;
+        }
+        public int SetWeights(float[] weights, int fromId)
+        {
+            for (int i = 0; i < neurons.Length; i++)
+            {
+                fromId = neurons[i].SetWeights(weights, fromId);
+            }
+
+            return fromId;
+        }
     }
 }

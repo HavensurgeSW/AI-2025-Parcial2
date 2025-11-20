@@ -53,7 +53,16 @@ namespace IA_Library_MK2.Entities
 
         public override void ApplyFitness()
         {
-            throw new NotImplementedException();
+            moveFoodBrain.ApplyFitness();
+
+            stateBrain.fitnessMultiplier = 1.0f;
+            stateBrain.fitnessReward = 0f;
+            //stateBrain.fitnessReward += eatBrain.FitnessReward + moveFoodBrain.fitnessReward + moveToEscapeBrain.FitnessReward; PENDING añadir los otros cerebros
+            stateBrain.fitnessReward += moveFoodBrain.fitnessReward;
+
+            //stateBrain.fitnessMultiplier += eatBrain.FitnessMultiplier + moveToFoodBrain.FitnessMultiplier + moveToEscapeBrain.FitnessMultiplier;
+            stateBrain.fitnessMultiplier += moveFoodBrain.fitnessMultiplier;
+            stateBrain.ApplyFitness();
         }
 
         public override void ChooseNextState(float[] outputs)
@@ -79,12 +88,25 @@ namespace IA_Library_MK2.Entities
 
         public override void Reset()
         {
-            throw new NotImplementedException();
+            // Reset basic agent state for a new generation
+            lives = 3;
+            hasEaten = false;
+            eaten = false;
+            currentFood = 0;
+
+            // Place back on the bottom row (y = 0). Keep X as-is to preserve distribution,
+            // or set X explicitly here if you prefer a particular spawn arrangement.
+            position.y = 0;
+
+            moveFoodBrain.ResetFitness();
+            stateBrain.ResetFitness();
+
+            fsm.ForcedState(States.MoveToFood);
         }
 
         public override void SetEatState(bool state)
         {
-            throw new NotImplementedException();
+            hasEaten = state;
         }
 
         public override void SettingBrainUpdate(float deltaTime)
@@ -92,11 +114,24 @@ namespace IA_Library_MK2.Entities
             float[] inputs = new float[moveFoodBrain.inputsCount];
             for (int i = 0; i < inputs.Length; i++) inputs[i] = 0f;
 
-            inputs[0] = position.x;
-            inputs[1] = position.y;
-            nearestFoodPosition = SM.GetNearestPlantPosition(position);
-            inputs[2] = nearestFoodPosition.x;
-            inputs[3] = nearestFoodPosition.y;
+            // Normalize positions to [0,1] relative to grid size so activations don't explode
+            float gridW = Math.Max(1, (float)grid.gridSize.x * grid.cellSize);
+            float gridH = Math.Max(1, (float)grid.gridSize.y * grid.cellSize);
+
+            inputs[0] = position.x / gridW;
+            inputs[1] = position.y / gridH;
+
+            // GUIDANCE CHANGE: use grid center (world-space) instead of nearest plant
+            float centerWorldX = gridW / 2f;
+            float centerWorldY = gridH / 2f;
+
+            // store a nearestFoodPosition value so FSM behaviours that rely on it get the center point
+            nearestFoodPosition = new MKUtil.Vector2((int)centerWorldX, (int)centerWorldY);
+
+            // normalized center inputs (should be ~0.5)
+            inputs[2] = centerWorldX / gridW;
+            inputs[3] = centerWorldY / gridH;
+
             moveFoodBrain.inputs = inputs;
         }
 

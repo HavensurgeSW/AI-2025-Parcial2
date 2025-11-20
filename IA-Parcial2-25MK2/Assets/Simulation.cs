@@ -12,10 +12,11 @@ namespace IA_Library_MK2
     public class Simulation
     {
         public MKGrid grid;
+        GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
         int maxHerbivores = 50;
 
         int maxTurnsPerGen = 50;
-        int currentGeneration = 1;
+        public int currentGeneration = 1;
         int currentTurn = 0;
 
         private Dictionary<uint, NeuralNetwork> entities = new Dictionary<uint, NeuralNetwork>();
@@ -31,7 +32,7 @@ namespace IA_Library_MK2
         float averageHerbFitness = 0f;
 
         //Epoch stuff
-        List<NeuralData> data = new List<NeuralData>();
+        List<NeuralData> epochData = new List<NeuralData>();
 
         public Simulation(MKGrid grid, int maxTurns, List<BrainModel> herbModels, List<BrainModel> carnNovels = null,
             List < BrainModel > scavModels = null)
@@ -39,6 +40,31 @@ namespace IA_Library_MK2
             this.grid = grid;
             maxTurnsPerGen = maxTurns;
             this.herbModel = herbModels;
+
+            // Initialize NeuralData for herbivore brains (so Epoch and EpochSingle have valid data)
+            if (herbModel != null && herbModel.Count >= 2)
+            {
+                herbStateBrainData = new NeuralData
+                {
+                    brainStructure = herbModel[0].CreateBrain()
+                };
+
+                herbMoveBrainData = new NeuralData
+                {
+                    brainStructure = herbModel[1].CreateBrain()
+                };
+
+                epochData.Add(herbStateBrainData);
+                epochData.Add(herbMoveBrainData);
+            }
+            else
+            {
+                // Ensure they are at least non-null to avoid NREs during Epoch — caller should provide proper models.
+                herbStateBrainData = new NeuralData();
+                herbMoveBrainData = new NeuralData();
+                epochData.Add(herbStateBrainData);
+                epochData.Add(herbMoveBrainData);
+            }
 
             ECSManager.Init();
             CreateEntities();
@@ -56,18 +82,69 @@ namespace IA_Library_MK2
             }
             else
             {
+                Debug.Log("Generation " + currentGeneration + " ended. Surviving Herbivores: " + survivingHerbs + ", Average Herbivore Fitness: " + averageHerbFitness);
                 Epoch();
-                //NewCreation
+                NewGeneration();
             }
         }
 
         private void Epoch()
         {
-            foreach (NeuralData DNA in data) {
-                DNA.generationCount = currentGeneration;
+            foreach (NeuralData DNA in epochData) {
+                if (DNA != null)
+                    DNA.generationCount = currentGeneration;
             }
+
             EpochHerbivores();
+            
         }
+
+        void NewGeneration()
+        {
+            currentGeneration++;
+            currentTurn = 0;
+
+            RandomizePlantsPositions();
+
+            for (int i = 0; i < herbivores.Count; i++)
+            {
+                Herbivore herb = herbivores[i];
+
+                int clampedX = MKUtil.MKMath.Clamp(i, 0, Math.Max(0, (int)grid.gridSize.x - 1));
+                herb.position.x = clampedX;
+                herb.position.y = 0;
+                herb.Reset();
+            }
+        }
+        private void RandomizePlantsPositions()
+        {
+            if (grid.plants == null || grid.plants.Count == 0) return;
+
+            System.Random r = new System.Random();
+
+            int worldWidth = Math.Max(1, (int)(grid.gridSize.x * grid.cellSize));
+            int worldHeight = Math.Max(1, (int)(grid.gridSize.y * grid.cellSize));
+
+            // Central vertical band (25%..75%)
+            int minY = worldHeight / 4;
+            int maxY = (worldHeight * 3) / 4;
+            if (maxY <= minY)
+            {
+                minY = 0;
+                maxY = worldHeight;
+            }
+
+            foreach (var plant in grid.plants)
+            {
+                int x = r.Next(0, worldWidth);
+                int y = r.Next(minY, maxY);
+                plant.position = new MKUtil.Vector2(x, y);
+
+                // Reset plant food so plants are available each generation
+                plant.currentFood = plant.maxFood;
+            }
+        }
+
         private void EpochHerbivores()
         {
             int count = 0;
@@ -77,38 +154,38 @@ namespace IA_Library_MK2
             {
                 current.ApplyFitness();
 
-                if (current.lives > 0 && current.hasEaten)
-                {
-                    count++;
-                }
-                else
-                {
-                    current.stateBrain.ResetFitness();
-                    current.moveFoodBrain.ResetFitness();
-                    //current.eatBrain.ResetFitness();
-                    //current.moveToEscapeBrain.ResetFitness();
-                }
-
-                totalFitness += current.stateBrain.fitness;
+                //NO HABILITAR HASTA SABER QUE BUSCAR PLANTAS FUNCIONA
+                //if (current.lives > 0 && current.hasEaten)
+                //{
+                //    count++;
+                //}
+                //else
+                //{ 
+                //    // Reset the brain being used for selection (moveFoodBrain)
+                //    current.moveFoodBrain.ResetFitness();
+                //}
+                totalFitness += current.moveFoodBrain.fitness;
             }
 
-            survivingHerbs = count;
+            survivingHerbs = 10; //Cambiar valor a = count cuando se habilite lo de arriba
 
             bool isGenerationDead = (count <= 1);
             averageHerbFitness = count < 1 ? 0f : totalFitness / herbivores.Count;
 
-            EpochSingle(herbStateBrain, isGenerationDead, herbStateBrainData);
+            // Epoch only the movement brains (we're training moveFoodBrain only)
+            // Do not epoch herbStateBrain if you don't want it in the GA population.
             EpochSingle(herbMoveBrain, isGenerationDead, herbMoveBrainData);
-            //EpochSingle(herbivoreMoveEscapeBrain, isGenerationDead, HeMoveEscapeBrain);
-            //EpochSingle(herbivoreEatBrain, isGenerationDead, HeEatBrain);
         }
         void EpochSingle(List<NeuralNetwork> brains, bool exctinct, NeuralData brainData) {
-            Genome[] newGenomes = GeneticAlgorithm.Epoch(GetGenomes(brains), brainData, force);
-            data.lastGenome = newGenomes;
+            Genome[] newGenomes = GenAl.Epoch(GeneticAlgorithm.GetGenomes(brains));
+            brainData.lastGenome = newGenomes;
 
             for (int i = 0; i < brains.Count; i++)
             {
-                brains[i] = new Brain.Brain(data.brainStructure);
+                // Preserve existing NeuralNetwork instances so ECS entity references stay valid.
+                // Apply new genome weights directly to the existing network instance instead
+                // of replacing the object. Replacing broke the ECS mapping: ECS entities
+                // still referenced the old NeuralNetwork objects, so training had no effect.
                 brains[i].SetWeights(newGenomes[i].genome);
             }
 
@@ -116,11 +193,24 @@ namespace IA_Library_MK2
         void CreateEntities()
         {
             System.Random r = new System.Random();
-            for (int i = 0; i < maxHerbivores*2; i++)
+            int worldWidth = Math.Max(1, (int)(grid.gridSize.x * grid.cellSize));
+            int worldHeight = Math.Max(1, (int)(grid.gridSize.y * grid.cellSize));
+
+            // Las plantas estan en el 50% central del mapa en Y (25-75%)
+            int minY = worldHeight / 4;
+            int maxY = (worldHeight * 3) / 4;
+            if (maxY <= minY)
+            {
+                minY = 0;
+                maxY = worldHeight;
+            }
+
+            for (int i = 0; i < maxHerbivores * 2; i++)
             {
                 MKUtil.Vector2 pos = new MKUtil.Vector2();
-                pos.x = r.Next(0, (int)grid.gridSize.x * (int)grid.cellSize);
-                pos.y = r.Next(0, (int)grid.gridSize.y * (int)grid.cellSize);
+                pos.x = r.Next(0, worldWidth);
+ 
+                pos.y = r.Next(minY, maxY);
 
                 Plant newPlant = new Plant(pos);
                 grid.AddPlant(newPlant);
@@ -133,8 +223,11 @@ namespace IA_Library_MK2
                 newHerbivore.position.x = i;
                 herbivores.Add(newHerbivore);
 
-                herbStateBrain.Add(newHerbivore.stateBrain);
+                // keep moveFoodBrain in the GA population
                 herbMoveBrain.Add(newHerbivore.moveFoodBrain);
+
+                // removed adding stateBrain to herbStateBrain list so state brains are NOT part of the GA population
+                // herbStateBrain.Add(newHerbivore.stateBrain);
             }
         }
         private void CreateECSEntities()

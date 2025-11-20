@@ -1,11 +1,12 @@
-using UnityEngine;
-
+using IA_Library_MK2;
+using IA_Library_MK2.Entities;
 using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
-using IA_Library_MK2;
 using MKUtil;
 using System.Collections.Generic;
-using IA_Library_MK2.Entities;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class GameManager : MonoBehaviour
 {
@@ -14,24 +15,26 @@ public class GameManager : MonoBehaviour
     [SerializeField]Vector2Int gridSize = new Vector2Int(50, 50);
     [SerializeField]float cellSize = 1.0f;
 
-    [SerializeField] int maxTurnsPerGen = 1000;
+    [SerializeField] int maxTurnsPerGen = 100;
 
     [SerializeField] Mesh cube;
     [SerializeField] Material herbMaterial;
     [SerializeField] Material plantMaterial;
 
+    [SerializeField] TMPro.TextMeshProUGUI generationText;
+
     BrainModel herbStateBrain;
     BrainModel herbMoveBrain;
-    public float herbBias = 0.5f;
-    public float herbP = 0.5f;
+    public float herbBias = 1.0f;
+    public float herbP = 1.5f;
 
 
     private void Awake()
     {
         MKGrid grid = new MKGrid(ConvertToMKVec2(gridSize), cellSize);
 
-        herbStateBrain = new BrainModel(2, new int[] { 1}, 1, herbBias, herbP);
-        herbMoveBrain = new BrainModel(4, new int[] { }, 2,herbBias, herbP);
+        herbStateBrain = new BrainModel(4, new int[] {2}, 2, herbBias, herbP);
+        herbMoveBrain = new BrainModel(4, new int[] {2 }, 2,herbBias, herbP);
 
 
         List<BrainModel> herbData = new List<BrainModel>();
@@ -44,6 +47,7 @@ public class GameManager : MonoBehaviour
     private void Update()
     {
         simulation.UpdateSimulation(Time.deltaTime);
+        generationText.text = $"Generation: {simulation.currentGeneration}";
     }
 
     private void OnRenderObject()

@@ -13,6 +13,8 @@ namespace IA_Library_MK2.NN
         public int totalWeightsCount = 0;
         public int inputsCount = 0;
         public float fitness = 1;
+        public float fitnessReward = 0f;
+        public float fitnessMultiplier = 1f;
         public float[] inputs;
         public float[] outputs;
         public float bias = 1;
@@ -21,6 +23,31 @@ namespace IA_Library_MK2.NN
 
         public NeuralNetwork()
         {
+        }   
+        public NeuralNetwork(NeuralNetwork brain)
+        {
+            bias = brain.bias;
+            p = brain.p;
+            inputsCount = brain.inputsCount;
+            totalWeightsCount = brain.totalWeightsCount;
+
+            layers = new List<NeuronLayer>(brain.layers.Count);
+            foreach (var layer in brain.layers)
+            {
+                NeuronLayer newLayer = new NeuronLayer(layer.InputsCount, layer.NeuronsCount, bias, p);
+                float[] weights = layer.GetWeights();
+                newLayer.SetWeights(weights, 0);
+                layers.Add(newLayer);
+            }
+
+            // Clone inputs/outputs arrays if present so instances don't share arrays
+            inputs = brain.inputs != null ? (float[])brain.inputs.Clone() : null;
+            outputs = brain.outputs != null ? (float[])brain.outputs.Clone() : null;
+
+            // copy fitness-related values as a snapshot (they will be managed per-episode)
+            fitness = brain.fitness;
+            fitnessReward = brain.fitnessReward;
+            fitnessMultiplier = brain.fitnessMultiplier;
         }   
         public NeuralNetwork(int inputsCount, int[] hiddenLayer, int outputsCount, float bias, float p)
         {
@@ -67,7 +94,28 @@ namespace IA_Library_MK2.NN
 
         public void ResetFitness()
         {
-            fitness = 1;
+            // Reset the fitness state for a new episode/generation:
+            // - baseline fitness remains (1) to avoid zero-probability
+            // - per-episode accumulated reward and multiplier must be reset
+            fitness = 1f;
+            fitnessReward = 0f;
+            fitnessMultiplier = 1f;
+        }
+        public void ApplyFitness()
+        {
+            // Defensive guards: ensure multiplier/reward are sane
+            if (float.IsNaN(fitnessMultiplier) || float.IsInfinity(fitnessMultiplier))
+                fitnessMultiplier = 1f;
+            if (float.IsNaN(fitnessReward) || float.IsInfinity(fitnessReward))
+                fitnessReward = 0f;
+
+            // Prevent negative multiplier from flipping selection in unexpected ways
+            fitnessMultiplier = Math.Max(0f, fitnessMultiplier);
+
+            fitness = fitness * fitnessMultiplier + fitnessReward;
+
+            // Keep fitness non-negative
+            fitness = Math.Max(0f, fitness);
         }
 
         private bool AddNeuronLayer(int inputsCount, int neuronsCount, float bias, float p)
@@ -145,6 +193,35 @@ namespace IA_Library_MK2.NN
             }
 
             return layersToReturn;
+        }
+
+        public float[] GetWeights()
+        {
+            float[] weights = new float[totalWeightsCount];
+            int id = 0;
+
+            for (int i = 0; i < layers.Count; i++)
+            {
+                float[] ws = layers[i].GetWeights();
+
+                for (int j = 0; j < ws.Length; j++)
+                {
+                    weights[id] = ws[j];
+                    id++;
+                }
+            }
+
+            return weights;
+        }
+
+        public void SetWeights(float[] newWeights)
+        {
+            int fromId = 0;
+
+            for (int i = 0; i < layers.Count; i++)
+            {
+                fromId = layers[i].SetWeights(newWeights, fromId);
+            }
         }
     }
 }

@@ -1,9 +1,11 @@
 ﻿using IA_Library_MK2.FSM;
+using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
 using MKUtil;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using UnityEngine.Rendering;
 
 namespace IA_Library_MK2.Entities
 {
@@ -14,12 +16,19 @@ namespace IA_Library_MK2.Entities
         float negativeHalf;
         MoveUtil moveUtil = new MoveUtil();
 
+        float previousDistance; //Interno, no necesito pasarlo como parámetro
+
         public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
         {
             brain = parameters[0] as NeuralNetwork;
             positiveHalf = MKMath.Sigmoid(0.5f, brain.p);
             negativeHalf = MKMath.Sigmoid(-0.5f, brain.p);
-            
+
+            moveUtil.positiveHalf = positiveHalf;
+            moveUtil.negativeHalf = negativeHalf;
+
+            previousDistance = float.PositiveInfinity;
+
             return default;
         }
 
@@ -54,7 +63,7 @@ namespace IA_Library_MK2.Entities
                     movementPerTurn = 0;
                 }
 
-                Vector2 dir = moveUtil.GetDir(outputs[1]);
+                Vector2 dir = moveUtil.GetDir(outputs[1]);               
 
                 int minX = 0;
                 int minY = 0;
@@ -75,7 +84,24 @@ namespace IA_Library_MK2.Entities
                     {
                         break;
                     }
+
+                    //FITNESS LOGIC
+                    float distanceFromFood = MKMath.GetLinearDistanceFrom(newPos, nearFoodPos);
+                    if (distanceFromFood<=previousDistance)
+                    {
+                        brain.fitnessReward += 2;
+                        brain.fitnessMultiplier += 0.10f;
+                        UnityEngine.Debug.Log("Getting closer to food, fitness: "+brain.fitnessReward);
+                    }
+                    else
+                    {
+                        brain.fitnessMultiplier -= 0.05f;
+                    }
+
+                    previousDistance = distanceFromFood;
+
                 }
+                    UnityEngine.Debug.Log("Current Fitness: "+ brain.fitness);
             });
             return behaviour;
         }

@@ -10,14 +10,20 @@ namespace IA_Library_MK2.NN
         private float bias;
         private float p;
 
+        // Shared RNG to avoid identical seeds when creating many instances rapidly.
+        private static readonly System.Random rng = new System.Random();
+        private static readonly object rngLock = new object();
+
         public Neuron(int weightsCount, float bias, float p)
         {
-            Random random = new Random();
-
             weights = new float[weightsCount];
-            for (int i = 0; i < weights.Length; i++)
+            // Use lock because System.Random is not thread-safe
+            lock (rngLock)
             {
-                weights[i] = (float)(random.NextDouble() * 2 - 1); //Lleva los pesos de 0:1 a -1:1
+                for (int i = 0; i < weights.Length; i++)
+                {
+                    weights[i] = (float)(rng.NextDouble() * 2 - 1); // -1..1
+                }
             }
 
             this.bias = bias;
