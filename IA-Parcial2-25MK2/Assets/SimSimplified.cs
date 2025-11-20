@@ -154,10 +154,11 @@ public class SimSimplified : MonoBehaviour
                 h.h.SetNearestPlantPosition(plant);
 
                 // Think!! 
-                t.Think(dt);
+                h.h.Think();
 
                 // Set tank position
-                t.transform.position = pos;
+               
+               // t.transform.position = pos;
             }
 
             // Check the time to evolve
@@ -165,7 +166,7 @@ public class SimSimplified : MonoBehaviour
             if (accumTime >= GenerationDuration)
             {
                 accumTime -= GenerationDuration;
-                Epoch();
+                //Epoch();
                 break;
             }
         }

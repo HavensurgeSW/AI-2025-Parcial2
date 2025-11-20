@@ -6,12 +6,14 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using UnityEngine.Windows;
 
 namespace IA_Library_MK2.Entities
 {
     public class Herbivore : AI_Agent
     {
         public NeuralNetwork moveFoodBrain;
+        public Genome moveFoodGenome;
 
         private MKUtil.Vector2 nearestFoodPosition;
         private Plant nearestFood;
@@ -19,6 +21,8 @@ namespace IA_Library_MK2.Entities
         int maxMovesPerTurn = 3;
         public int lives = 3;
         public bool hasEaten = false;
+
+        float[] moveInputs;
 
         public Herbivore() : base()
         {
@@ -62,12 +66,19 @@ namespace IA_Library_MK2.Entities
             stateBrain.fitnessMultiplier = 1.0f;
             stateBrain.fitnessReward = 0f;
             //stateBrain.fitnessReward += eatBrain.FitnessReward + moveFoodBrain.fitnessReward + moveToEscapeBrain.FitnessReward; PENDING añadir los otros cerebros
-            Debug.Log("MoveFood Brain Fitness Reward: " + moveFoodBrain.fitnessReward);
             stateBrain.fitnessReward += moveFoodBrain.fitnessReward;
 
             //stateBrain.fitnessMultiplier += eatBrain.FitnessMultiplier + moveToFoodBrain.FitnessMultiplier + moveToEscapeBrain.FitnessMultiplier;
             stateBrain.fitnessMultiplier += moveFoodBrain.fitnessMultiplier;
             stateBrain.ApplyFitness();
+        }
+
+        public override void SetBrain(Genome genome, NeuralNetwork brain)
+        {
+            this.moveFoodGenome = genome;
+            this.moveFoodBrain = brain;
+            moveInputs = new float[brain.inputsCount];
+            //OnReset();
         }
 
         public override void ChooseNextState(float[] outputs)
@@ -133,23 +144,25 @@ namespace IA_Library_MK2.Entities
             float gridW = Math.Max(1, (float)grid.gridSize.x * grid.cellSize);
             float gridH = Math.Max(1, (float)grid.gridSize.y * grid.cellSize);
 
-            inputs[0] = position.x / gridW;
-            inputs[1] = position.y / gridH;
+            inputs[0] = position.x;
+            inputs[1] = position.y;
 
             // GUIDANCE CHANGE: use grid center (world-space) instead of nearest plant
             float centerWorldX = gridW / 2f;
             float centerWorldY = gridH / 2f;
-
-            // store a nearestFoodPosition value so FSM behaviours that rely on it get the center point
-            nearestFoodPosition = new MKUtil.Vector2((int)centerWorldX, (int)centerWorldY);
-
-            // normalized center inputs (should be ~0.5)
             inputs[2] = 24;
             inputs[3] = 24;
-
-            Debug.Log("Inputs 2 and 3: " + inputs[2]+" " + inputs[3]);
-
             moveFoodBrain.inputs = inputs;
+        }
+
+        public override void Think() {
+            moveInputs[0] = position.x;
+            moveInputs[1] = position.y;
+            moveInputs[2] = nearestFoodPosition.x;
+            moveInputs[3] = nearestFoodPosition.y;
+
+            moveFoodBrain.inputs = moveInputs;
+
         }
 
     }

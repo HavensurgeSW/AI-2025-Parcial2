@@ -82,7 +82,7 @@ namespace IA_Library_MK2
             }
             else
             {
-                Debug.Log("Generation " + currentGeneration + " ended. Surviving Herbivores: " + survivingHerbs + ", Average Herbivore Fitness: " + averageHerbFitness);
+                //Debug.Log("Generation " + currentGeneration + " ended. Surviving Herbivores: " + survivingHerbs + ", Average Herbivore Fitness: " + averageHerbFitness);
                 Epoch();
                 NewGeneration();
             }
@@ -116,34 +116,6 @@ namespace IA_Library_MK2
                 herb.Reset();
             }
         }
-        private void RandomizePlantsPositions()
-        {
-            if (grid.plants == null || grid.plants.Count == 0) return;
-
-            System.Random r = new System.Random();
-
-            int worldWidth = Math.Max(1, (int)(grid.gridSize.x * grid.cellSize));
-            int worldHeight = Math.Max(1, (int)(grid.gridSize.y * grid.cellSize));
-
-            // Central vertical band (25%..75%)
-            int minY = worldHeight / 4;
-            int maxY = (worldHeight * 3) / 4;
-            if (maxY <= minY)
-            {
-                minY = 0;
-                maxY = worldHeight;
-            }
-
-            foreach (var plant in grid.plants)
-            {
-                int x = r.Next(0, worldWidth);
-                int y = r.Next(minY, maxY);
-                plant.position = new MKUtil.Vector2(x, y);
-
-                // Reset plant food so plants are available each generation
-                plant.currentFood = plant.maxFood;
-            }
-        }
 
         private void EpochHerbivores()
         {
@@ -166,13 +138,13 @@ namespace IA_Library_MK2
                 //}
                 totalFitness += current.moveFoodBrain.fitness;
             }
+            Debug.Log("EpochHervibores(): " + totalFitness);
 
             survivingHerbs = 10; //Cambiar valor a = count cuando se habilite lo de arriba
 
             bool isGenerationDead = (count <= 1);
             averageHerbFitness = count < 1 ? 0f : totalFitness / herbivores.Count;
 
-            Debug.Log("Fitness before EpochSingle: " + totalFitness);
             // Epoch only the movement brains (we're training moveFoodBrain only)
             // Do not epoch herbStateBrain if you don't want it in the GA population.
             EpochSingle(herbMoveBrain, isGenerationDead, herbMoveBrainData);
@@ -180,15 +152,12 @@ namespace IA_Library_MK2
         }
         void EpochSingle(List<NeuralNetwork> brains, bool exctinct, NeuralData brainData) {
             Genome[] newGenomes = GenAl.Epoch(GeneticAlgorithm.GetGenomes(brains));
-            brainData.lastGenome = newGenomes;
+            brainData.lastGenome = newGenomes;            
 
             for (int i = 0; i < brains.Count; i++)
             {
-                // Preserve existing NeuralNetwork instances so ECS entity references stay valid.
-                // Apply new genome weights directly to the existing network instance instead
-                // of replacing the object. Replacing broke the ECS mapping: ECS entities
-                // still referenced the old NeuralNetwork objects, so training had no effect.
                 brains[i].SetWeights(newGenomes[i].genome);
+                herbivores[i].SetBrain(newGenomes[i], brains[i]);
             }
 
         }
@@ -261,6 +230,8 @@ namespace IA_Library_MK2
             {
                 InputComponent inputComponent = ECSManager.GetComponent<InputComponent>(entity.Key);
                 inputComponent.inputs = entity.Value.inputs;
+               // Debug.Log("inputs "+inputComponent.inputs[0]+" "+ inputComponent.inputs[1] + " " + inputComponent.inputs[2] + " " + inputComponent.inputs[3] + " " );
+
             }
         }
         public void UpdateOutputs(float deltaTime)
@@ -301,6 +272,34 @@ namespace IA_Library_MK2
             }
 
             return resultPlant.position;
+        }
+        private void RandomizePlantsPositions()
+        {
+            if (grid.plants == null || grid.plants.Count == 0) return;
+
+            System.Random r = new System.Random();
+
+            int worldWidth = Math.Max(1, (int)(grid.gridSize.x * grid.cellSize));
+            int worldHeight = Math.Max(1, (int)(grid.gridSize.y * grid.cellSize));
+
+            // Central vertical band (25%..75%)
+            int minY = worldHeight / 4;
+            int maxY = (worldHeight * 3) / 4;
+            if (maxY <= minY)
+            {
+                minY = 0;
+                maxY = worldHeight;
+            }
+
+            foreach (var plant in grid.plants)
+            {
+                int x = r.Next(0, worldWidth);
+                int y = r.Next(minY, maxY);
+                plant.position = new MKUtil.Vector2(x, y);
+
+                // Reset plant food so plants are available each generation
+                plant.currentFood = plant.maxFood;
+            }
         }
     }
 }

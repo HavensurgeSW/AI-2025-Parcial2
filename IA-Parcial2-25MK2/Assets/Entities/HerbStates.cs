@@ -98,7 +98,6 @@ namespace IA_Library_MK2.Entities
                     }
 
                     previousDistance = distanceFromFood;
-                    UnityEngine.Debug.Log(newPos.x + " "+ newPos.y);
                 }
                 
             });

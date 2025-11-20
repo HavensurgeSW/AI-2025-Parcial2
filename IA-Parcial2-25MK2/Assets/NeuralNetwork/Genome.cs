@@ -78,6 +78,7 @@ namespace IA_Library_MK2.NN
             {
                 Genome genome = new Genome(brain.GetWeights());
                 genome.fitness = brain.fitness;
+                UnityEngine.Debug.Log("GetGenomes(): " + genome.fitness);
                 genomes.Add(genome);
             }
 
@@ -98,7 +99,7 @@ namespace IA_Library_MK2.NN
             {
                 totalFitness += g.fitness;
             }
-
+            UnityEngine.Debug.Log("Epoch(Genome[]): " + totalFitness);
             SelectElite();
 
             while (newPopulation.Count < population.Count)
@@ -106,7 +107,6 @@ namespace IA_Library_MK2.NN
                 Crossover();
             }
 
-            UnityEngine.Debug.Log("Best fitness: " + population[0].fitness);
             return newPopulation.ToArray();
         }
         

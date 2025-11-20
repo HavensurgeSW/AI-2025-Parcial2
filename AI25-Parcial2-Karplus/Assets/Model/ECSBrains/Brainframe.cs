@@ -113,8 +113,7 @@ public class Brainframe
         {
             // disable first to avoid systems working on it during teardown
             SetActive(false);
-
-                .DestroyEntity(EntityId);
+            DestroyEntity(EntityId);
             EntityId = 0;
         }
         catch (Exception)
