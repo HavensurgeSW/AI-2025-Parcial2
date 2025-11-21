@@ -13,11 +13,11 @@ namespace IA_Library_MK2
     {
         public MKGrid grid;
         GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
-        int maxHerbivores = 50;
+        int maxHerbivores = 30;
 
         int maxTurnsPerGen = 50;
         public int currentGeneration = 1;
-        int currentTurn = 0;
+        public int currentTurn = 0;
 
         private Dictionary<uint, NeuralNetwork> entities = new Dictionary<uint, NeuralNetwork>();
 

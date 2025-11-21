@@ -152,12 +152,14 @@ namespace IA_Library_MK2.Entities
             float gridW = Math.Max(1, (float)grid.gridSize.x * grid.cellSize);
             float gridH = Math.Max(1, (float)grid.gridSize.y * grid.cellSize);
 
+            nearestFoodPosition = grid.NearestPlantByGrid(position);
+
             inputs[0] = position.x;
             inputs[1] = position.y;
 
-            inputs[2] = 24;
-            inputs[3] = 24;
-            inputs[4] = MKMath.GetLinearDistanceFrom(position, nearestFoodPosition);
+            inputs[2] = nearestFoodPosition.x;
+            inputs[3] = nearestFoodPosition.y;
+            //inputs[4] = MKMath.GetLinearDistanceFrom(position, nearestFoodPosition);
             moveFoodBrain.inputs = inputs;
         }
 

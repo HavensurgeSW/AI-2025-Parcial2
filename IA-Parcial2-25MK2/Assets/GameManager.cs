@@ -22,11 +22,14 @@ public class GameManager : MonoBehaviour
     [SerializeField] Material plantMaterial;
 
     [SerializeField] TMPro.TextMeshProUGUI generationText;
+    [SerializeField] TMPro.TextMeshProUGUI turnText;
 
     BrainModel herbStateBrain;
     BrainModel herbMoveBrain;
     public float herbBias = 0f;
-    public float herbP = 0.5f;
+    public float herbP = 1.0f;
+
+    bool run = false;
 
 
     private void Awake()
@@ -34,7 +37,7 @@ public class GameManager : MonoBehaviour
         MKGrid grid = new MKGrid(ConvertToMKVec2(gridSize), cellSize);
 
         herbStateBrain = new BrainModel(4, new int[] {2}, 2, herbBias, herbP);
-        herbMoveBrain = new BrainModel(5, new int[] {3,3 }, 2,herbBias, herbP);
+        herbMoveBrain = new BrainModel(4, new int[] {3,3 }, 5,herbBias, herbP);
 
 
         List<BrainModel> herbData = new List<BrainModel>();
@@ -46,8 +49,19 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
-        simulation.UpdateSimulation(Time.deltaTime);
+        if (Input.GetKey(KeyCode.Space))
+            simulation.UpdateSimulation(Time.deltaTime);
+
+        if (Input.GetKeyDown(KeyCode.R))
+            run = !run;
+
+        if (run)
+            simulation.UpdateSimulation(Time.deltaTime);
+
+
         generationText.text = $"Generation: {simulation.currentGeneration}";
+        turnText.text = $"Turn: {simulation.currentTurn}/{maxTurnsPerGen}";
+
     }
 
     private void OnRenderObject()

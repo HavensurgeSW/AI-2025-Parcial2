@@ -64,7 +64,7 @@ namespace IA_Library_MK2.Grid
             List<Vector2> positions = new List<Vector2>(plants.Count);
             foreach (var p in plants)
             {
-                positions.Add(p.Position);
+                positions.Add(p.position);
             }
             return positions;
         }
@@ -76,8 +76,8 @@ namespace IA_Library_MK2.Grid
 
             foreach (var plant in plants)
             {
-                var dx = plant.Position.x - position.x;
-                var dy = plant.Position.y - position.y;
+                var dx = plant.position.x - position.x;
+                var dy = plant.position.y - position.y;
                 double distSq = (double)dx * dx + (double)dy * dy;
 
                 if (distSq < bestDistSq)
@@ -89,9 +89,32 @@ namespace IA_Library_MK2.Grid
 
             return best;
         }
+        public Vector2 NearestPlantByGrid(Vector2 origin)
+        {
+            if (plants == null || plants.Count == 0)
+                return new Vector2(-1, -1);
+
+            double bestDistSq = double.MaxValue;
+            Vector2 bestPos = new Vector2(-1, -1);
+
+            foreach (var plant in plants)
+            {
+                var dx = plant.position.x - origin.x;
+                var dy = plant.position.y - origin.y;
+                double distSq = (double)dx * dx + (double)dy * dy;
+
+                if (distSq < bestDistSq)
+                {
+                    bestDistSq = distSq;
+                    bestPos = plant.position;
+                }
+            }
+
+            return bestPos;
+        }
 
 
-        
+
     }
 }
 
@@ -160,7 +183,27 @@ namespace MKUtil {
             }
             return dir;
         }
-    }
-}
+        public Vector2 GetDirOnOutput(int choice) {
 
-    
+            Vector2 dir = new Vector2();
+            if (choice == 1)
+            {
+                dir = new Vector2(1, 0);
+            }
+            else if (choice == 2)
+            {
+                dir = new Vector2(-1, 0);
+            }
+            else if (choice == 3)
+            {
+                dir = new Vector2(0, 1);
+            }
+            else if (choice == 4)
+            {
+                dir = new Vector2(0, -1);
+            }
+            return dir;
+        }
+    }
+
+}

@@ -21,11 +21,8 @@ namespace IA_Library_MK2.Entities
         public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
         {
             brain = parameters[0] as NeuralNetwork;
-            positiveHalf = MKMath.Sigmoid(0.5f, brain.p);
-            negativeHalf = MKMath.Sigmoid(-0.5f, brain.p);
-
-            moveUtil.positiveHalf = positiveHalf;
-            moveUtil.negativeHalf = negativeHalf;
+            positiveHalf = 0.5f;
+            negativeHalf = -0.5f;
 
             previousDistance = float.PositiveInfinity;
 
@@ -44,7 +41,8 @@ namespace IA_Library_MK2.Entities
             Action onRubicon = parameters[7] as Action;
 
             BehavioursActions behaviour = new BehavioursActions();
-            behaviour.AddMultitreadableBehaviours(0, () =>
+
+            behaviour.AddMainThreadBehaviour(0, () =>
             {
                 int movementPerTurn = 0;
 
@@ -64,8 +62,20 @@ namespace IA_Library_MK2.Entities
                 {
                     movementPerTurn = 0;
                 }
+                UnityEngine.Debug.Log("Moves this turn:" + movementPerTurn);
 
-                Vector2 dir = moveUtil.GetDir(outputs[1]);               
+                float aux = -1;
+                int auxResult = 0;
+                for (int i = 1; i < outputs.Length-1; i++)
+                {
+                    if (outputs[i] > aux) { 
+                        aux = outputs[i];
+                        auxResult = i;
+                    }                                      
+                }
+                
+                Vector2 dir = moveUtil.GetDirOnOutput(auxResult);  
+
 
                 int minX = 0;
                 int minY = 0;
@@ -79,37 +89,37 @@ namespace IA_Library_MK2.Entities
                     newPos.x = MKMath.Clamp(newPos.x, minX, maxX);
                     newPos.y = MKMath.Clamp(newPos.y, minY, maxY);
 
-                    onMove?.Invoke(newPos);
+                    onMove?.Invoke(dir);
+
 
                     if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
                         (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
                     {
+                        // hit boundary; stop movement this turn
                         break;
                     }
 
-                    //FITNESS LOGIC
-                    float distanceFromFood = MKMath.GetLinearDistanceFrom(newPos, nearFoodPos);
-                    if (distanceFromFood <= previousDistance)
+                    // Reward/punish based on closeness to the grid center (24,24)
+                    MKUtil.Vector2 center = new MKUtil.Vector2(24, 24);
+                    float distanceFromCenter = MKMath.GetLinearDistanceFrom(newPos, center);
+
+                    if (distanceFromCenter <= previousDistance)
                     {
-                        brain.fitnessReward += 2;
+                        brain.fitnessReward += 2f;
                         brain.fitnessMultiplier = 1.00f;
                     }
                     else
                     {
-                        brain.fitnessMultiplier -= 0.10f;
+                        brain.fitnessReward -= 2f;
+                        // keep multiplier from going negative
+                        brain.fitnessMultiplier = Math.Max(0.1f, brain.fitnessMultiplier - 0.10f);
                     }
 
-                    //if (dir.y > 0) { 
-                    //    brain.fitnessReward += 2;
-                    //    brain.fitnessMultiplier = 1.0f;
-                    //}
-                    //if(position.y>12 && !hasCrossedRubicon)
-                    //{
-                    //    onRubicon?.Invoke();
-                    //}
+                    previousDistance = distanceFromCenter;
 
-
-                    previousDistance = distanceFromFood;
+                    //if (newPos.x == nearFoodPos.x && newPos.y == nearFoodPos.y) { 
+                    //    UnityEngine.Debug.Log("Reached food!");
+                    //}
                 }
                 
             });
