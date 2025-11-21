@@ -21,6 +21,7 @@ namespace IA_Library_MK2.Entities
         int maxMovesPerTurn = 3;
         public int lives = 3;
         public bool hasEaten = false;
+        public bool hasCrossedRubicon = false;
 
         float[] moveInputs;
 
@@ -38,8 +39,10 @@ namespace IA_Library_MK2.Entities
             maxFood = 2;
             moveFoodBrain = moveToFoodBrain;
             Action<MKUtil.Vector2> onMove;
+            Action onRubicon;
 
             onMove = MoveTo;
+            onRubicon = onRubiconCrossed;
 
             fsm.AddBehaviour<HerbMoveToFood>(States.MoveToFood,
                 onEnterParameters: () => { return new object[] { moveToFoodBrain }; },
@@ -47,7 +50,7 @@ namespace IA_Library_MK2.Entities
                 {
                     return new object[]
                     {
-                        moveToFoodBrain.outputs, position, nearestFoodPosition, onMove, nearestFood, grid.gridSize
+                        moveToFoodBrain.outputs, position, nearestFoodPosition, onMove, nearestFood, grid.gridSize, hasCrossedRubicon, onRubicon
                     };
                 });
             fsm.SetTransition(States.MoveToFood, Flags.OnTransitionEat, States.Eating);
@@ -72,6 +75,11 @@ namespace IA_Library_MK2.Entities
             stateBrain.fitnessMultiplier += moveFoodBrain.fitnessMultiplier;
             stateBrain.ApplyFitness();
         }
+
+        void onRubiconCrossed()
+        {
+            hasCrossedRubicon = true;
+        }   
 
         public override void SetBrain(Genome genome, NeuralNetwork brain)
         {
@@ -147,11 +155,9 @@ namespace IA_Library_MK2.Entities
             inputs[0] = position.x;
             inputs[1] = position.y;
 
-            // GUIDANCE CHANGE: use grid center (world-space) instead of nearest plant
-            float centerWorldX = gridW / 2f;
-            float centerWorldY = gridH / 2f;
             inputs[2] = 24;
             inputs[3] = 24;
+            inputs[4] = MKMath.GetLinearDistanceFrom(position, nearestFoodPosition);
             moveFoodBrain.inputs = inputs;
         }
 
@@ -162,7 +168,6 @@ namespace IA_Library_MK2.Entities
             moveInputs[3] = nearestFoodPosition.y;
 
             moveFoodBrain.inputs = moveInputs;
-
         }
 
     }

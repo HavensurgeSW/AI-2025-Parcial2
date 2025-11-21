@@ -25,8 +25,8 @@ public class GameManager : MonoBehaviour
 
     BrainModel herbStateBrain;
     BrainModel herbMoveBrain;
-    public float herbBias = 1.0f;
-    public float herbP = 1.5f;
+    public float herbBias = 0f;
+    public float herbP = 0.5f;
 
 
     private void Awake()
@@ -34,7 +34,7 @@ public class GameManager : MonoBehaviour
         MKGrid grid = new MKGrid(ConvertToMKVec2(gridSize), cellSize);
 
         herbStateBrain = new BrainModel(4, new int[] {2}, 2, herbBias, herbP);
-        herbMoveBrain = new BrainModel(4, new int[] {2 }, 2,herbBias, herbP);
+        herbMoveBrain = new BrainModel(5, new int[] {3,3 }, 2,herbBias, herbP);
 
 
         List<BrainModel> herbData = new List<BrainModel>();

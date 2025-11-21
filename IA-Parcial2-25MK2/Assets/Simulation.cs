@@ -137,8 +137,7 @@ namespace IA_Library_MK2
                 //    current.moveFoodBrain.ResetFitness();
                 //}
                 totalFitness += current.moveFoodBrain.fitness;
-            }
-            Debug.Log("EpochHervibores(): " + totalFitness);
+            }   
 
             survivingHerbs = 10; //Cambiar valor a = count cuando se habilite lo de arriba
 
@@ -160,6 +159,12 @@ namespace IA_Library_MK2
                 herbivores[i].SetBrain(newGenomes[i], brains[i]);
             }
 
+            foreach (KeyValuePair<uint, NeuralNetwork> e in entities)
+            {
+                ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
+                ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
+                ECSManager.GetComponent<OutputLayerComponent>(e.Key).layer = e.Value.GetOutputLayer();
+            }
         }
         void CreateEntities()
         {
@@ -230,7 +235,7 @@ namespace IA_Library_MK2
             {
                 InputComponent inputComponent = ECSManager.GetComponent<InputComponent>(entity.Key);
                 inputComponent.inputs = entity.Value.inputs;
-               // Debug.Log("inputs "+inputComponent.inputs[0]+" "+ inputComponent.inputs[1] + " " + inputComponent.inputs[2] + " " + inputComponent.inputs[3] + " " );
+                Debug.Log("inputs "+inputComponent.inputs[0]+" "+ inputComponent.inputs[1] + " " + inputComponent.inputs[2] + " " + inputComponent.inputs[3] + " " );
 
             }
         }

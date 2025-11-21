@@ -40,6 +40,8 @@ namespace IA_Library_MK2.Entities
             var onMove = parameters[3] as Action<Vector2>;
             Plant plant = parameters[4] as Plant;
             Vector2 mapSize = (Vector2)parameters[5];
+            bool hasCrossedRubicon = (bool)parameters[6];
+            Action onRubicon = parameters[7] as Action;
 
             BehavioursActions behaviour = new BehavioursActions();
             behaviour.AddMultitreadableBehaviours(0, () =>
@@ -87,15 +89,25 @@ namespace IA_Library_MK2.Entities
 
                     //FITNESS LOGIC
                     float distanceFromFood = MKMath.GetLinearDistanceFrom(newPos, nearFoodPos);
-                    if (distanceFromFood<=previousDistance)
+                    if (distanceFromFood <= previousDistance)
                     {
                         brain.fitnessReward += 2;
-                        brain.fitnessMultiplier += 0.10f;                             
+                        brain.fitnessMultiplier = 1.00f;
                     }
                     else
                     {
-                        brain.fitnessMultiplier -= 0.10f;                  
+                        brain.fitnessMultiplier -= 0.10f;
                     }
+
+                    //if (dir.y > 0) { 
+                    //    brain.fitnessReward += 2;
+                    //    brain.fitnessMultiplier = 1.0f;
+                    //}
+                    //if(position.y>12 && !hasCrossedRubicon)
+                    //{
+                    //    onRubicon?.Invoke();
+                    //}
+
 
                     previousDistance = distanceFromFood;
                 }
