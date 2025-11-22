@@ -1,8 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Runtime.CompilerServices;
-using System.Text;
 using IA_Library_MK2.Entities;
 using MKUtil;
 
@@ -21,10 +18,10 @@ namespace IA_Library_MK2.Grid
             this.gridSize = gridSize;
             this.cellSize = cellSize;
         }
-        public MKGrid(int x, int y, float cellsize) {
-            gridSize.x = x;
-            gridSize.y = y;
-            cellSize = cellsize;
+        public MKGrid(int x, int y, float cellsize)
+        {
+            this.gridSize = new Vector2(x, y);
+            this.cellSize = cellsize;
         }
 
         public Vector2 GetRandomValuePositionGrid()
@@ -38,6 +35,11 @@ namespace IA_Library_MK2.Grid
             return new Vector2((int)x, (int)y);
         }
 
+        public Plant GetPlantAtCoord(Vector2 coord)
+        {
+            return plants.Find(p => p.position.x == coord.x && p.position.y == coord.y);
+        }
+
         public Vector2 GetRandomCellIndex()
         {
             int xIndex = random.Next(0, (int)gridSize.x);
@@ -45,18 +47,36 @@ namespace IA_Library_MK2.Grid
             return new Vector2(xIndex, yIndex);
         }
 
-        void CreatePlants() { 
-            
+        void CreatePlants()
+        {
+
         }
 
         public void AddPlant(Plant plant)
         {
-           plants.Add(plant);
+            if (plant == null) return;
+            // subscribe to depletion so grid can remove the plant automatically
+            plant.OnDepleted += Plant_OnDepleted;
+            plants.Add(plant);
         }
 
         public bool RemovePlant(Plant plant)
         {
-            return plants.Remove(plant);
+            if (plant == null) return false;
+            bool removed = plants.Remove(plant);
+            if (removed)
+            {
+                plant.OnDepleted -= Plant_OnDepleted;
+            }
+            return removed;
+        }
+
+        private void Plant_OnDepleted(Plant plant)
+        {
+            if (plant == null) return;
+            // Ensure we unsubscribe first to avoid re-entrancy or multiple calls
+            plant.OnDepleted -= Plant_OnDepleted;
+            RemovePlant(plant);
         }
 
         public List<Vector2> GetPlantPositions()

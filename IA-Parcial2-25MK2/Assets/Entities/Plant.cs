@@ -11,7 +11,7 @@ namespace IA_Library_MK2.Entities
 
         public Vector2 position;
 
-        private bool isDepleted = false;
+        public bool isDepleted = false;
         public event Action<Plant> OnDepleted;
         public Vector2 Position { get; }
 
@@ -40,6 +40,12 @@ namespace IA_Library_MK2.Entities
             }
 
             return currentFood;
+        }
+
+        public void Die()
+        {
+            isDepleted = true;
+            OnDepleted?.Invoke(this);
         }
     }
 }

@@ -813,6 +813,7 @@ MonoBehaviour:
   herbMaterial: {fileID: 2100000, guid: a6f41cb51564ef94587f79223787f172, type: 2}
   plantMaterial: {fileID: 2100000, guid: 6dfc77cecd0ee3445bd12290f811b46f, type: 2}
   generationText: {fileID: 368828463}
+  turnText: {fileID: 1945036987}
   herbBias: 0.5
   herbP: 0.5
 --- !u!4 &1980672376

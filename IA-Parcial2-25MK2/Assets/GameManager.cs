@@ -19,6 +19,7 @@ public class GameManager : MonoBehaviour
 
     [SerializeField] Mesh cube;
     [SerializeField] Material herbMaterial;
+    [SerializeField] Material happyHerbMaterial;
     [SerializeField] Material plantMaterial;
 
     [SerializeField] TMPro.TextMeshProUGUI generationText;
@@ -26,6 +27,12 @@ public class GameManager : MonoBehaviour
 
     BrainModel herbStateBrain;
     BrainModel herbMoveBrain;
+    BrainModel herbEscapeBrain;
+    BrainModel herbEatBrain;
+
+    BrainModel carnStateBrain;
+    BrainModel carnMoveBrain;
+    BrainModel carnEatBrain;
     public float herbBias = 0f;
     public float herbP = 1.0f;
 
@@ -38,18 +45,31 @@ public class GameManager : MonoBehaviour
 
         herbStateBrain = new BrainModel(4, new int[] {2}, 2, herbBias, herbP);
         herbMoveBrain = new BrainModel(4, new int[] {3,3 }, 5,herbBias, herbP);
+        herbEatBrain = new BrainModel(2, new int[] {2}, 2, herbBias, herbP);
+        herbEscapeBrain = new BrainModel(4, new int[] {3,3}, 5, herbBias, herbP);
 
+        carnStateBrain = new BrainModel(4, new int[] {2}, 2, herbBias, herbP);
+        carnMoveBrain = new BrainModel(4, new int[] {3,3}, 5, herbBias, herbP);
+        carnEatBrain = new BrainModel(2, new int[] {2}, 2, herbBias, herbP);
 
         List<BrainModel> herbData = new List<BrainModel>();
         herbData.Add(herbStateBrain);
         herbData.Add(herbMoveBrain);
+        herbData.Add(herbEscapeBrain);
+        herbData.Add(herbEatBrain);
+
+        List<BrainModel> carnData =  new List<BrainModel>();
+        carnData.Add(carnStateBrain);
+        carnData.Add(carnMoveBrain);
+        carnData.Add(carnEatBrain);
+
 
         simulation = new Simulation(grid, maxTurnsPerGen, herbData);  
     }
 
     private void Update()
     {
-        if (Input.GetKey(KeyCode.Space))
+        if (Input.GetKeyDown(KeyCode.Space))
             simulation.UpdateSimulation(Time.deltaTime);
 
         if (Input.GetKeyDown(KeyCode.R))
@@ -73,14 +93,15 @@ public class GameManager : MonoBehaviour
     {
         foreach (Plant plant in simulation.grid.plants)
         {
-            DrawSquare(new Vector3(plant.position.x, plant.position.y, 0), plantMaterial, 1);
+            if(!plant.isDepleted)
+                DrawSquare(new Vector3(plant.position.x, plant.position.y, 0), plantMaterial, 1);
         }
 
         foreach (Herbivore agent in simulation.herbivores)
         {
-            if (agent.lives <= 0)
+            if (agent.hasEaten)
             {
-               // DrawSquare(new Vector3(agent.position.x, agent.position.y, 0), deadHerbivoreMaterial, 1);
+                DrawSquare(new Vector3(agent.position.x, agent.position.y, 0), happyHerbMaterial, 1);
             }
             else
             {

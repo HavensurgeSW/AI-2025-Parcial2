@@ -7,21 +7,23 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Windows;
+using static UnityEngine.InputSystem.OnScreen.OnScreenStick;
 
 namespace IA_Library_MK2.Entities
 {
     public class Herbivore : AI_Agent
     {
         public NeuralNetwork moveFoodBrain;
+        public NeuralNetwork eatBrain;
+        public NeuralNetwork moveToEscapeBrain;
+
         public Genome moveFoodGenome;
 
         private MKUtil.Vector2 nearestFoodPosition;
         private Plant nearestFood;
 
-        int maxMovesPerTurn = 3;
         public int lives = 3;
         public bool hasEaten = false;
-        public bool hasCrossedRubicon = false;
 
         float[] moveInputs;
 
@@ -30,19 +32,21 @@ namespace IA_Library_MK2.Entities
 
         }
 
-        public Herbivore(Simulation sm, MKGrid grid, NeuralNetwork StateBrain, NeuralNetwork moveToFoodBrain) : base(sm, grid, StateBrain)
+        public Herbivore(Simulation sm, MKGrid grid, NeuralNetwork StateBrain, NeuralNetwork moveToFoodBrain, NeuralNetwork moveToEscapeBrain, NeuralNetwork eatBrain) : base(sm, grid, StateBrain)
         {
             SM = sm;
             this.grid = grid;
             nearestFoodPosition = new MKUtil.Vector2(0, 0);
 
-            maxFood = 2;
-            moveFoodBrain = moveToFoodBrain;
-            Action<MKUtil.Vector2> onMove;
-            Action onRubicon;
+            this.moveFoodBrain = moveToFoodBrain;
+            this.moveToEscapeBrain = moveToEscapeBrain;
+            this.eatBrain = eatBrain;
 
-            onMove = MoveTo;
-            onRubicon = onRubiconCrossed;
+
+            maxFood = 2;
+            Action<MKUtil.Vector2> onMove = MoveTo;
+            Action chomp = onAte;
+
 
             fsm.AddBehaviour<HerbMoveToFood>(States.MoveToFood,
                 onEnterParameters: () => { return new object[] { moveToFoodBrain }; },
@@ -50,7 +54,7 @@ namespace IA_Library_MK2.Entities
                 {
                     return new object[]
                     {
-                        moveToFoodBrain.outputs, position, nearestFoodPosition, onMove, nearestFood, grid.gridSize, hasCrossedRubicon, onRubicon
+                        moveToFoodBrain.outputs, position, nearestFoodPosition, onMove, nearestFood, grid.gridSize, chomp
                     };
                 });
             fsm.SetTransition(States.MoveToFood, Flags.OnTransitionEat, States.Eating);
@@ -76,9 +80,9 @@ namespace IA_Library_MK2.Entities
             stateBrain.ApplyFitness();
         }
 
-        void onRubiconCrossed()
+        void onAte()
         {
-            hasCrossedRubicon = true;
+            hasEaten = true;
         }   
 
         public override void SetBrain(Genome genome, NeuralNetwork brain)
@@ -122,14 +126,11 @@ namespace IA_Library_MK2.Entities
 
         public override void Reset()
         {
-            // Reset basic agent state for a new generation
             lives = 3;
             hasEaten = false;
             eaten = false;
             currentFood = 0;
 
-            // Place back on the bottom row (y = 0). Keep X as-is to preserve distribution,
-            // or set X explicitly here if you prefer a particular spawn arrangement.
             position.y = 0;
 
             moveFoodBrain.ResetFitness();
@@ -143,16 +144,23 @@ namespace IA_Library_MK2.Entities
             hasEaten = state;
         }
 
+        public void ReceiveDamage()
+        {
+            lives--;
+            if (lives <= 0)
+            {
+                fsm.ForcedState(States.Dead);
+            }
+        }
+
         public override void SettingBrainUpdate(float deltaTime)
         {
             float[] inputs = new float[moveFoodBrain.inputsCount];
             for (int i = 0; i < inputs.Length; i++) inputs[i] = 0f;
 
-            // Normalize positions to [0,1] relative to grid size so activations don't explode
-            float gridW = Math.Max(1, (float)grid.gridSize.x * grid.cellSize);
-            float gridH = Math.Max(1, (float)grid.gridSize.y * grid.cellSize);
 
             nearestFoodPosition = grid.NearestPlantByGrid(position);
+            nearestFood = grid.GetPlantAtCoord(nearestFoodPosition);
 
             inputs[0] = position.x;
             inputs[1] = position.y;
@@ -162,15 +170,5 @@ namespace IA_Library_MK2.Entities
             //inputs[4] = MKMath.GetLinearDistanceFrom(position, nearestFoodPosition);
             moveFoodBrain.inputs = inputs;
         }
-
-        public override void Think() {
-            moveInputs[0] = position.x;
-            moveInputs[1] = position.y;
-            moveInputs[2] = nearestFoodPosition.x;
-            moveInputs[3] = nearestFoodPosition.y;
-
-            moveFoodBrain.inputs = moveInputs;
-        }
-
     }
 }

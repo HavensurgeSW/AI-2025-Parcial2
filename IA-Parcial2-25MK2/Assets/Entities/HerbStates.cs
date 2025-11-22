@@ -37,8 +37,7 @@ namespace IA_Library_MK2.Entities
             var onMove = parameters[3] as Action<Vector2>;
             Plant plant = parameters[4] as Plant;
             Vector2 mapSize = (Vector2)parameters[5];
-            bool hasCrossedRubicon = (bool)parameters[6];
-            Action onRubicon = parameters[7] as Action;
+            Action onAte = parameters[6] as Action;
 
             BehavioursActions behaviour = new BehavioursActions();
 
@@ -62,8 +61,6 @@ namespace IA_Library_MK2.Entities
                 {
                     movementPerTurn = 0;
                 }
-                UnityEngine.Debug.Log("Moves this turn:" + movementPerTurn);
-
                 float aux = -1;
                 int auxResult = 0;
                 for (int i = 1; i < outputs.Length-1; i++)
@@ -95,15 +92,12 @@ namespace IA_Library_MK2.Entities
                     if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
                         (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
                     {
-                        // hit boundary; stop movement this turn
+
                         break;
                     }
+                    float distanceFromPlant = MKMath.GetLinearDistanceFrom(newPos, nearFoodPos);
 
-                    // Reward/punish based on closeness to the grid center (24,24)
-                    MKUtil.Vector2 center = new MKUtil.Vector2(24, 24);
-                    float distanceFromCenter = MKMath.GetLinearDistanceFrom(newPos, center);
-
-                    if (distanceFromCenter <= previousDistance)
+                    if (distanceFromPlant <= previousDistance)
                     {
                         brain.fitnessReward += 2f;
                         brain.fitnessMultiplier = 1.00f;
@@ -111,15 +105,17 @@ namespace IA_Library_MK2.Entities
                     else
                     {
                         brain.fitnessReward -= 2f;
-                        // keep multiplier from going negative
                         brain.fitnessMultiplier = Math.Max(0.1f, brain.fitnessMultiplier - 0.10f);
                     }
 
-                    previousDistance = distanceFromCenter;
+                    previousDistance = distanceFromPlant;
 
-                    //if (newPos.x == nearFoodPos.x && newPos.y == nearFoodPos.y) { 
-                    //    UnityEngine.Debug.Log("Reached food!");
-                    //}
+                    if (newPos.x == nearFoodPos.x && newPos.y == nearFoodPos.y) {
+                        brain.fitnessReward += 200f;
+                        plant.Die();
+                        onAte?.Invoke();
+                        UnityEngine.Debug.Log("Plant eaten!");
+                    }
                 }
                 
             });
