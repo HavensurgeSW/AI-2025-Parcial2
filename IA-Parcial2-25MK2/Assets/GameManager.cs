@@ -48,12 +48,12 @@ public class GameManager : MonoBehaviour
     {
         MKGrid grid = new MKGrid(ConvertToMKVec2(gridSize), cellSize);
 
-        herbStateBrain = new BrainModel(1, new int[] {}, 1, herbBias, herbP);
+        herbStateBrain = new BrainModel(7, new int[] {}, 3, herbBias, herbP);
         herbMoveBrain = new BrainModel(4, new int[] {3,3 }, 5,herbBias, herbP);
         herbEatBrain = new BrainModel(5, new int[] {1}, 5, herbBias, herbP);
         herbEscapeBrain = new BrainModel(4, new int[] {3,3}, 5, herbBias, herbP);
 
-        carnStateBrain = new BrainModel(1, new int[] {}, 1, carnBias, carnP);
+        carnStateBrain = new BrainModel(5, new int[] {}, 2, carnBias, carnP);
         carnMoveBrain = new BrainModel(4, new int[] {3,3}, 5, carnBias, carnP);
         carnEatBrain = new BrainModel(5, new int[] {2}, 2, carnBias, carnP);
 

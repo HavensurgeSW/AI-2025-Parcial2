@@ -59,7 +59,6 @@ namespace IA_Library_MK2.Entities
                         auxResult = i;
                     }
                 }
-                UnityEngine.Debug.Log(outputs[1]);
 
                 Vector2 dir = moveUtil.GetDirOnOutput(auxResult);
 
@@ -97,14 +96,14 @@ namespace IA_Library_MK2.Entities
 
                     int remainingDx = Math.Abs(nearFoodPos.x - newPos.x);
                     int remainingDy = Math.Abs(nearFoodPos.y - newPos.y);
-                    if (remainingDx > 0 && dir.x == 0) brain.fitnessReward -= 0.5f;
-                    if (remainingDy > 0 && dir.y == 0) brain.fitnessReward -= 0.3f;
+                    if (remainingDx > 0 && dir.x == 0) brain.fitnessReward -= 0.3f;
+                    if (remainingDy > 0 && dir.y == 0) brain.fitnessReward -= 0.5f;
 
                     previousDistance = distanceFromPlant;
 
                     if (newPos.x == nearFoodPos.x && newPos.y == nearFoodPos.y)
                     {
-                        brain.fitnessReward += 10f / (1 + i);
+                        brain.fitnessReward += 20f / (1 + i);
                         plant.Die();
                         onAte?.Invoke();
                         break;
@@ -266,5 +265,27 @@ namespace IA_Library_MK2.Entities
             sim?.SetBrainActive(brain, false);
             return default;
         }
+    }
+
+    public class HerbDead : State
+    {
+        public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
+        {
+            BehavioursActions behaviour = new BehavioursActions();
+            UnityEngine.Debug.Log("Herbivore has died.");
+            return behaviour;
+        }
+        public override BehavioursActions GetTickBehaviour(params object[] parameters)
+        {
+            BehavioursActions behaviour = new BehavioursActions();
+            return behaviour;
+        }
+
+        public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
+        {
+            BehavioursActions behaviour = new BehavioursActions();
+            return behaviour;
+        }
+
     }
 }

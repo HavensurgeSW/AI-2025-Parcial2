@@ -5,6 +5,7 @@ using MKUtil;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Windows;
 using static UnityEngine.InputSystem.OnScreen.OnScreenStick;
@@ -28,8 +29,7 @@ namespace IA_Library_MK2.Entities
 
         public int lives = 3;
         public bool hasEaten = false;
-
-        float[] moveInputs;
+        public bool canBeEatenByCarn = true;
 
         public Herbivore() : base()
         {
@@ -42,6 +42,8 @@ namespace IA_Library_MK2.Entities
             this.grid = grid;
             nearestFoodPosition = new MKUtil.Vector2(0, 0);
 
+            this.stateBrain = StateBrain;
+            SM.SetBrainActive(this.stateBrain, true);
             this.moveFoodBrain = moveToFoodBrain;
             this.moveToEscapeBrain = moveToEscapeBrain;
             this.eatBrain = eatBrain;
@@ -70,8 +72,8 @@ namespace IA_Library_MK2.Entities
                     this.eatBrain.outputs,
                     position,
                     nearestFoodPosition,
-                    hasEaten,            // bool hasEatenEnoughFood substitute (adapt if different)
-                    0,                   // eatingCounter (replace with real counter variable)
+                    hasEaten,
+                    0,
                     nearestFood,
                     (Action<bool>)(v => hasEaten = v),
                     (Action<int>)(_ => { }),
@@ -90,6 +92,16 @@ namespace IA_Library_MK2.Entities
                 onExitParameters: () => new object[] { moveToEscapeBrain, SM }
             );
 
+            fsm.AddBehaviour<HerbDead>(
+                States.Dead,
+                onEnterParameters: () => new object[] { SM },
+                onTickParameters: () => new object[]
+                {
+                    position
+                },
+                onExitParameters: () => new object[] { SM }
+            );
+
             fsm.SetTransition(States.MoveToFood, Flags.OnTransitionEat, States.Eating);
             fsm.SetTransition(States.MoveToFood, Flags.OnTransitionMoveEscape, States.MoveEscape);
 
@@ -103,6 +115,7 @@ namespace IA_Library_MK2.Entities
         }
         public override void Update(float deltaTime)
         {
+            ChooseNextState(stateBrain.outputs);
             fsm.Tick();
         }
 
@@ -114,30 +127,50 @@ namespace IA_Library_MK2.Entities
 
             stateBrain.fitnessMultiplier = 1.0f;
             stateBrain.fitnessReward = 0f;
-            stateBrain.fitnessReward += eatBrain.fitnessReward + moveFoodBrain.fitnessReward + moveToEscapeBrain.fitnessReward; 
-            //stateBrain.fitnessReward += moveFoodBrain.fitnessReward;
+            stateBrain.fitnessReward += eatBrain.fitnessReward + moveFoodBrain.fitnessReward + moveToEscapeBrain.fitnessReward;
 
             stateBrain.fitnessMultiplier += eatBrain.fitnessMultiplier + moveFoodBrain.fitnessMultiplier + moveToEscapeBrain.fitnessMultiplier;
-            //stateBrain.fitnessMultiplier += moveFoodBrain.fitnessMultiplier;
             stateBrain.ApplyFitness();
         }
 
         void onAte()
         {
             hasEaten = true;
-        }   
+        }
 
+        // Expanded with IF filters to ensure only the matching brain is updated.
         public override void SetBrain(Genome genome, NeuralNetwork brain)
         {
-            this.moveFoodGenome = genome;
-            this.moveFoodBrain = brain;
-            moveInputs = new float[brain.inputsCount];
-            //OnReset();
+            if (brain == moveFoodBrain)
+            {
+                moveFoodGenome = genome;
+                if (!ReferenceEquals(moveFoodBrain, brain))
+                    moveFoodBrain = brain;
+            }
+            else if (brain == eatBrain)
+            {
+                eatGenome = genome;
+                if (!ReferenceEquals(eatBrain, brain))
+                    eatBrain = brain;
+            }
+            else if (brain == moveToEscapeBrain)
+            {
+                moveToEscapeGenome = genome;
+                if (!ReferenceEquals(moveToEscapeBrain, brain))
+                    moveToEscapeBrain = brain;
+            }
         }
+
+
 
         public override void ChooseNextState(float[] outputs)
         {
-            throw new NotImplementedException();
+            if (outputs[0] > 0.0f)
+                fsm.Transition(Flags.OnTransitionMoveToEat);
+            else if (outputs[1] > 0.0f)
+                fsm.Transition(Flags.OnTransitionMoveEscape);
+            else if (outputs[2] > 0.0f)
+                fsm.Transition(Flags.OnTransitionEat);
         }
 
         public override MKUtil.Vector2 GetNearestFoodPosition()
@@ -148,7 +181,7 @@ namespace IA_Library_MK2.Entities
         public void SetNearestPlant(Plant plant)
         {
             nearestFood = plant;
-        }   
+        }
 
         public void SetNearestPlantPosition(MKUtil.Vector2 pos)
         {
@@ -192,24 +225,40 @@ namespace IA_Library_MK2.Entities
             lives--;
             if (lives <= 0)
             {
+                canBeEatenByCarn = false;
                 fsm.ForcedState(States.Dead);
             }
         }
 
+        public bool CanBeEaten()
+        {
+            return canBeEatenByCarn;
+        }
+
         public override void SettingBrainUpdate(float deltaTime)
         {
+            nearestEnemyPosition = SM.GetNearestCarnivorePosition(position);
+            nearestFoodPosition = SM.GetNearestPlantPosition(position);
+            nearestFood = grid.GetPlantAtCoord(nearestFoodPosition);
+
+            StateBrainUpdate();
             MoveBrainUpdate();
             EatBrainUpdate();
             EscapeBrainUpdate();
         }
+        void StateBrainUpdate() {   
 
-        void MoveBrainUpdate() {
+            stateBrain.inputs = new float[] { 
+                position.x, position.y, nearestFoodPosition.x, nearestFoodPosition.y,
+                hasEaten ? 1: -1,
+                nearestEnemyPosition.x, nearestEnemyPosition.y
+            };
+        }
+        void MoveBrainUpdate()
+        {
 
             float[] moveInputs = new float[moveFoodBrain.inputsCount];
             for (int i = 0; i < moveInputs.Length; i++) moveInputs[i] = 0f;
-
-            nearestFoodPosition = grid.NearestPlantByGrid(position);
-            nearestFood = grid.GetPlantAtCoord(nearestFoodPosition);
 
             moveInputs[0] = position.x;
             moveInputs[1] = position.y;
@@ -224,22 +273,17 @@ namespace IA_Library_MK2.Entities
         {
             float[] eatInputs = new float[eatBrain.inputsCount];
             for (int i = 0; i < eatInputs.Length; i++) eatInputs[i] = 0f;
-            nearestFoodPosition = grid.NearestPlantByGrid(position);
-            nearestFood = grid.GetPlantAtCoord(nearestFoodPosition);
             eatInputs[0] = position.x;
             eatInputs[1] = position.y;
             eatInputs[2] = nearestFoodPosition.x;
             eatInputs[3] = nearestFoodPosition.y;
             eatBrain.inputs = eatInputs;
-        }   
+        }
 
         void EscapeBrainUpdate()
         {
-            //ESCAPE
             float[] escapeInputs = new float[moveToEscapeBrain.inputsCount];
             for (int i = 0; i < escapeInputs.Length; i++) escapeInputs[i] = 0f;
-
-            nearestEnemyPosition = SM.GetNearestCarnivorePosition(position);
 
             escapeInputs[0] = position.x;
             escapeInputs[1] = position.y;

@@ -15,7 +15,7 @@ namespace IA_Library_MK2
         GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
         int maxHerbivores = 30;
         int maxCarnCount = 10;
-        int maxPlants = 15;
+        int maxPlants = 20;
 
         int maxTurnsPerGen = 50;
         public int currentGeneration = 1;
@@ -171,6 +171,15 @@ namespace IA_Library_MK2
                 herb.position.y = 0;
                 herb.Reset();
             }
+
+            for (int i = 0; i < carnivores.Count; i++)
+            {
+                Carnivore carn = carnivores[i];
+                int clampedX = MKUtil.MKMath.Clamp(i, 0, Math.Max(0, (int)grid.gridSize.x - 1));
+                carn.position.x = clampedX;
+                carn.position.y = grid.gridSize.y - 1;
+                carn.Reset();
+            }
         }
 
         private void EpochHerbivores()
@@ -214,16 +223,11 @@ namespace IA_Library_MK2
             //foreach (Carnivore current in carnivores)
             //{
             //    current.ApplyFitness();
-            //    if ()
-            //    {
-            //        count++;
-            //    }
-            //    else
-            //    {
+    
             //        current.stateBrain.ResetFitness();
             //        current.moveBrain.ResetFitness();
             //        current.eatBrain.ResetFitness();
-            //    }
+                
             //    totalFitness += current.moveBrain.fitness;
             //}
         }
@@ -287,7 +291,7 @@ namespace IA_Library_MK2
             for (int i = 0; i < maxCarnCount; i++)
             {
                 Carnivore newCarnivore = new Carnivore(this, grid, carnModel[0].CreateBrain(), carnModel[1].CreateBrain(), carnModel[2].CreateBrain());
-                newCarnivore.position.y = maxY - 1;
+                newCarnivore.position.y = worldHeight - 1;
                 newCarnivore.position.x = i;
                 carnivores.Add(newCarnivore);
 
@@ -300,14 +304,14 @@ namespace IA_Library_MK2
         {
             for (int i = 0; i < maxHerbivores; i++)
             {
-                //CreateEntity(herbivores[i].stateBrain);
+                CreateEntity(herbivores[i].stateBrain);
                 CreateEntity(herbivores[i].moveFoodBrain);
                 CreateEntity(herbivores[i].eatBrain);
                 CreateEntity(herbivores[i].moveToEscapeBrain);
             }
             for (int i = 0; i < maxCarnCount; i++)
             {
-                //CreateEntity(carnivores[i].stateBrain);
+                CreateEntity(carnivores[i].stateBrain);
                 CreateEntity(carnivores[i].moveBrain);
                 CreateEntity(carnivores[i].eatBrain);
             }
@@ -402,6 +406,17 @@ namespace IA_Library_MK2
 
             return resultPlant.position;
         }
+        public Plant GetPlantByPosition(MKUtil.Vector2 position)
+        {
+            foreach (Plant plant in grid.plants)
+            {
+                if (plant.position.x == position.x && plant.position.y == position.y)
+                {
+                    return plant;
+                }
+            }
+            return null;
+        }
 
         public MKUtil.Vector2 GetNearestCarnivorePosition(MKUtil.Vector2 position)
         {
@@ -417,6 +432,17 @@ namespace IA_Library_MK2
                 }
             }
             return resultCarn.position;
+        }
+        public Carnivore GetCarnivoreByPosition(MKUtil.Vector2 position)
+        {
+            foreach (Carnivore carn in carnivores)
+            {
+                if (carn.position.x == position.x && carn.position.y == position.y)
+                {
+                    return carn;
+                }
+            }
+            return null;
         }
 
         public MKUtil.Vector2 GetNearestHerbivorePosition(MKUtil.Vector2 position)
@@ -434,6 +460,17 @@ namespace IA_Library_MK2
             }
             return resultHerb.position;
         }
+        public Herbivore GetHerbivoreByPosition(MKUtil.Vector2 position)
+        {
+            foreach (Herbivore herb in herbivores)
+            {
+                if (herb.position.x == position.x && herb.position.y == position.y)
+                {
+                    return herb;
+                }
+            }
+            return null;
+        }   
 
         private void RandomizePlantsPositions()
         {
