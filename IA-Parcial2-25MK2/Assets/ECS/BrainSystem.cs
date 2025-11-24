@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace IA_Library_MK2.ECS
@@ -16,6 +15,7 @@ namespace IA_Library_MK2.ECS
         private IDictionary<uint, InputComponent> inputComponent;
         private IDictionary<uint, BiasComponent> biasComponent;
         private IDictionary<uint, SigmoidComponent> sigmoidComponent;
+        private IDictionary<uint, ActiveComponent> activeComponent;
 
         private IEnumerable<uint> queriedEntities;
 
@@ -33,6 +33,7 @@ namespace IA_Library_MK2.ECS
             inputComponent = ECSManager.GetComponents<InputComponent>();
             biasComponent = ECSManager.GetComponents<BiasComponent>();
             sigmoidComponent = ECSManager.GetComponents<SigmoidComponent>();
+            activeComponent = ECSManager.GetComponents<ActiveComponent>();
 
             queriedEntities = ECSManager.GetEntitiesWithComponentTypes(
                 typeof(InputLayerComponent),
@@ -41,103 +42,109 @@ namespace IA_Library_MK2.ECS
                 typeof(OutputComponent),
                 typeof(InputComponent),
                 typeof(BiasComponent),
-                typeof(SigmoidComponent)
+                typeof(SigmoidComponent),
+                typeof(ActiveComponent)
             );
         }
+
         protected override void Execute(float deltaTime)
         {
             Parallel.ForEach(queriedEntities, parallelOptions, entity =>
             {
-                outputComponent[entity].output = inputComponent[entity].inputs;
+                if (!activeComponent[entity].active) return;
 
-                outputComponent[entity].output = FirstLayerSynapsis(entity, inputComponent[entity].inputs);
-                inputComponent[entity].size = outputComponent[entity].output.Length;
-                inputComponent[entity].inputs = outputComponent[entity].output;
-                outputComponent[entity].output = new float[hiddenLayerComponent[entity].HiggestLayerSize];
-                for (int layer = 0; layer < hiddenLayerComponent[entity].hiddenLayers.Length; layer++)
+                var firstLayerOutput = FirstLayerSynapsis(entity, inputComponent[entity].inputs);
+                inputComponent[entity].size = firstLayerOutput.Length;
+                inputComponent[entity].inputs = firstLayerOutput;
+
+                var hiddenLayers = hiddenLayerComponent[entity].hiddenLayers;
+                if (hiddenLayers != null && hiddenLayers.Length > 0)
                 {
-                    LayerSynapsis(entity, inputComponent[entity].inputs, layer, ref inputComponent[entity].size);
-                    inputComponent[entity].inputs = outputComponent[entity].output;
+                    for (int layerIndex = 0; layerIndex < hiddenLayers.Length; layerIndex++)
+                    {
+                        outputComponent[entity].output = new float[hiddenLayers[layerIndex].neuronCount];
+                        LayerSynapsis(entity, inputComponent[entity].inputs, layerIndex, ref inputComponent[entity].size);
+                        inputComponent[entity].inputs = outputComponent[entity].output;
+                    }
                 }
 
-                outputComponent[entity].output = OutputLayerSynapsis(entity, inputComponent[entity].inputs,
-                    ref inputComponent[entity].size);
+                outputComponent[entity].output = OutputLayerSynapsis(entity, inputComponent[entity].inputs, ref inputComponent[entity].size);
             });
         }
 
-
         protected override void PostExecute(float deltaTime)
         {
-
         }
+
+        // Weighted sum using stored weights (neurons x inputs)
         private float[] FirstLayerSynapsis(uint entity, float[] inputs)
         {
-            Parallel.For(0, inputs.Length, parallelOptions,
-                neuron => { outputComponent[entity].output[neuron] = FirstNeuronSynapsis(entity, neuron, inputs); });
-            return outputComponent[entity].output;
+            var layer = inputLayerComponent[entity].layer;
+            int neurons = layer.neuronCount;
+            float[,] weights = layer.weights;
+            float bias = biasComponent[entity].bias;
+            float sigmoid = sigmoidComponent[entity].sigmoid;
+
+            float[] output = new float[neurons];
+
+            Parallel.For(0, neurons, parallelOptions, n =>
+            {
+                float sum = 0f;
+                for (int i = 0; i < inputs.Length; i++)
+                {
+                    sum += inputs[i] * weights[n, i];
+                }
+                // Activation
+                output[n] = (float)Math.Tanh((sum + bias) / sigmoid);
+            });
+
+            return output;
         }
 
-        private float[] LayerSynapsis(uint entity, float[] inputs, int layer, ref int size)
+        private void LayerSynapsis(uint entity, float[] inputs, int hiddenLayerIndex, ref int size)
         {
-            int neuronCount = hiddenLayerComponent[entity].hiddenLayers[layer].weights.GetLength(0);
-            Array.Resize(ref outputComponent[entity].output, neuronCount);
+            var layer = hiddenLayerComponent[entity].hiddenLayers[hiddenLayerIndex];
+            int neurons = layer.neuronCount;
+            float[,] weights = layer.weights;
+            float bias = biasComponent[entity].bias;
+            float sigmoid = sigmoidComponent[entity].sigmoid;
+    
+            size = neurons;
 
-            Parallel.For(0, neuronCount, parallelOptions,
-                neuron => { outputComponent[entity].output[neuron] = NeuronSynapsis(entity, neuron, inputs, layer); });
-
-            size = neuronCount;
-            return outputComponent[entity].output;
+            Parallel.For(0, neurons, parallelOptions, n =>
+            {
+                float sum = 0f;
+                for (int i = 0; i < inputs.Length; i++)
+                {
+                    sum += inputs[i] * weights[n, i];
+                }
+                outputComponent[entity].output[n] = (float)Math.Tanh((sum + bias) / sigmoid);
+            });
         }
 
         private float[] OutputLayerSynapsis(uint entity, float[] inputs, ref int size)
         {
-            int neuronCount = outputLayerComponent[entity].layer.weights.GetLength(0);
-            Array.Resize(ref outputComponent[entity].output, neuronCount);
-            Parallel.For(0, neuronCount, parallelOptions,
-                neuron => { outputComponent[entity].output[neuron] = LastNeuronSynapsis(entity, neuron, inputs); });
-            return outputComponent[entity].output;
-        }
+            var layer = outputLayerComponent[entity].layer;
+            int neurons = layer.neuronCount;
+            float[,] weights = layer.weights;
+            float bias = biasComponent[entity].bias;
+            float sigmoid = sigmoidComponent[entity].sigmoid;
 
-        private float FirstNeuronSynapsis(uint entity, int neuron, float[] inputs)
-        {
-            float a = 0;
-            for (int i = 0; i < inputs.Length; i++)
+            size = neurons;
+            float[] output = new float[neurons];
+
+            Parallel.For(0, neurons, parallelOptions, n =>
             {
-                a += inputLayerComponent[entity].layer.weights[neuron, i] * inputs[i];
-            }
+                float sum = 0f;
+                for (int i = 0; i < inputs.Length; i++)
+                {
+                    sum += inputs[i] * weights[n, i];
+                }
+                output[n] = (float)Math.Tanh((sum + bias) / sigmoid);
+            });
 
-            a += biasComponent[entity].bias * inputLayerComponent[entity].layer.weights[neuron, inputs.Length - 1];
-
-            return (float)Math.Tanh(a / sigmoidComponent[entity].sigmoid);
+            return output;
         }
-
-        private float NeuronSynapsis(uint entity, int neuron, float[] inputs, int layer)
-        {
-            float a = 0;
-            int exclusive = hiddenLayerComponent[entity].hiddenLayers[layer].weights.GetLength(1);
-            for (int i = 0; i < exclusive; i++)
-            {
-                a += hiddenLayerComponent[entity].hiddenLayers[layer].weights[neuron, i] * inputs[i];
-            }
-
-            a += biasComponent[entity].bias * hiddenLayerComponent[entity].hiddenLayers[layer].weights[neuron, exclusive - 1];
-
-            return (float)Math.Tanh(a / sigmoidComponent[entity].sigmoid);
-        }
-
-        private float LastNeuronSynapsis(uint entity, int neuron, float[] inputs)
-        {
-            float a = 0;
-            int exclusive = outputLayerComponent[entity].layer.weights.GetLength(1);
-            for (int i = 0; i < exclusive; i++)
-            {
-                a += outputLayerComponent[entity].layer.weights[neuron, i] * inputs[i];
-            }
-
-            a += biasComponent[entity].bias * outputLayerComponent[entity].layer.weights[neuron, exclusive - 1]; ;
-
-            return (float)Math.Tanh(a / sigmoidComponent[entity].sigmoid);
-        }
-
     }
 }
+

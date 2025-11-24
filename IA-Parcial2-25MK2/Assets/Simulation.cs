@@ -4,7 +4,7 @@ using IA_Library_MK2.ECS;
 using IA_Library_MK2.Entities;
 using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
-
+using Unity.VisualScripting;
 using UnityEngine;
 
 namespace IA_Library_MK2
@@ -15,15 +15,24 @@ namespace IA_Library_MK2
         GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
         int maxHerbivores = 30;
         int maxCarnCount = 10;
+        int maxPlants = 15;
 
         int maxTurnsPerGen = 50;
         public int currentGeneration = 1;
         public int currentTurn = 0;
 
+        int totalHerbivores;
+        int totalCarnivores;
+
+        public float averageHerbFitness = 0f;
+        public float averageCarnFitness = 0f;
+
+
+
         private Dictionary<uint, NeuralNetwork> entities = new Dictionary<uint, NeuralNetwork>();
 
         //Herbivore stuff
-        List<BrainModel> herbModel;
+        List<BrainModel> herbModel = new List<BrainModel>();
         public List<Herbivore> herbivores = new List<Herbivore>();
         List<NeuralNetwork> herbStateBrain = new List<NeuralNetwork>();
         List<NeuralNetwork> herbMoveBrain = new List<NeuralNetwork>();
@@ -34,9 +43,10 @@ namespace IA_Library_MK2
         NeuralData herbMoveBrainData;
         NeuralData herbEatBrainData;
         NeuralData herbEscapeBrainData;
+        int survivingHerbs;
 
         //Carnivore stuff
-        List<BrainModel> carnModel;
+        List<BrainModel> carnModel = new List<BrainModel>();
         public List<Carnivore> carnivores = new List<Carnivore>();
         List<NeuralNetwork> carnStateBrain = new List<NeuralNetwork>();
         List<NeuralNetwork> carnMoveBrain = new List<NeuralNetwork>();
@@ -50,12 +60,13 @@ namespace IA_Library_MK2
         //Epoch stuff
         List<NeuralData> epochData = new List<NeuralData>();
 
-        public Simulation(MKGrid grid, int maxTurns, List<BrainModel> herbModels, List<BrainModel> carnNovels = null,
+        public Simulation(MKGrid grid, int maxTurns, List<BrainModel> herbModels, List<BrainModel> carnModels = null,
             List < BrainModel > scavModels = null)
         {
             this.grid = grid;
             maxTurnsPerGen = maxTurns;
             this.herbModel = herbModels;
+            this.carnModel = carnModels;
 
 
             if (herbModel != null && herbModel.Count >= 4)
@@ -104,6 +115,9 @@ namespace IA_Library_MK2
                 {
                     brainStructure = carnModel[2].CreateBrain()
                 };
+                epochData.Add(carnStateBrainData);
+                epochData.Add(carnMoveBrainData);
+                epochData.Add(carnEatBrainData);
 
             }
 
@@ -137,15 +151,15 @@ namespace IA_Library_MK2
             }
 
             EpochHerbivores();
-            
+            //EpochCarnivores();
         }
+
 
         void NewGeneration()
         {
             currentGeneration++;
             currentTurn = 0;
 
-            // Destroy existing plants and create a fresh set for the new generation
             RecreatePlants();
 
             for (int i = 0; i < herbivores.Count; i++)
@@ -188,8 +202,30 @@ namespace IA_Library_MK2
 
             // Epoch only the movement brains (we're training moveFoodBrain only)
             // Do not epoch herbStateBrain if you don't want it in the GA population.
-            EpochSingle(herbMoveBrain, isGenerationDead, herbMoveBrainData);
             //EpochSingle(herbStateBrain, isGenerationDead, herbStateBrainData);
+            EpochSingle(herbMoveBrain, isGenerationDead, herbMoveBrainData);
+            //EpochSingle(herbEatBrain, isGenerationDead, herbEatBrainData);
+            //EpochSingle(herbEscapeBrain, isGenerationDead, herbEscapeBrainData);
+        }
+        private void EpochCarnivores()
+        {
+            //int count = 0;
+            //float totalFitness = 0f;
+            //foreach (Carnivore current in carnivores)
+            //{
+            //    current.ApplyFitness();
+            //    if ()
+            //    {
+            //        count++;
+            //    }
+            //    else
+            //    {
+            //        current.stateBrain.ResetFitness();
+            //        current.moveBrain.ResetFitness();
+            //        current.eatBrain.ResetFitness();
+            //    }
+            //    totalFitness += current.moveBrain.fitness;
+            //}
         }
         void EpochSingle(List<NeuralNetwork> brains, bool exctinct, NeuralData brainData) {
             Genome[] newGenomes = GenAl.Epoch(GeneticAlgorithm.GetGenomes(brains));
@@ -223,7 +259,7 @@ namespace IA_Library_MK2
                 maxY = worldHeight;
             }
 
-            for (int i = 0; i < maxHerbivores; i++)
+            for (int i = 0; i < maxPlants; i++)
             {
                 MKUtil.Vector2 pos = new MKUtil.Vector2();
                 pos.x = r.Next(0, worldWidth);
@@ -248,24 +284,30 @@ namespace IA_Library_MK2
                 herbEscapeBrain.Add(newHerbivore.moveToEscapeBrain);
             }
 
-            for (int i = 0; i < maxCarnCount; i++) { 
+            for (int i = 0; i < maxCarnCount; i++)
+            {
                 Carnivore newCarnivore = new Carnivore(this, grid, carnModel[0].CreateBrain(), carnModel[1].CreateBrain(), carnModel[2].CreateBrain());
                 newCarnivore.position.y = maxY - 1;
                 newCarnivore.position.x = i;
+                carnivores.Add(newCarnivore);
+
+                carnStateBrain.Add(newCarnivore.stateBrain);
+                carnMoveBrain.Add(newCarnivore.moveBrain);
+                carnEatBrain.Add(newCarnivore.eatBrain);
             }
         }
         private void CreateECSEntities()
         {
             for (int i = 0; i < maxHerbivores; i++)
             {
-                CreateEntity(herbivores[i].stateBrain);
+                //CreateEntity(herbivores[i].stateBrain);
                 CreateEntity(herbivores[i].moveFoodBrain);
                 CreateEntity(herbivores[i].eatBrain);
                 CreateEntity(herbivores[i].moveToEscapeBrain);
             }
             for (int i = 0; i < maxCarnCount; i++)
             {
-                CreateEntity(carnivores[i].stateBrain);
+                //CreateEntity(carnivores[i].stateBrain);
                 CreateEntity(carnivores[i].moveBrain);
                 CreateEntity(carnivores[i].eatBrain);
             }
@@ -277,12 +319,30 @@ namespace IA_Library_MK2
             ECSManager.AddComponent<HiddenLayerComponent>(entityID, new HiddenLayerComponent(brain.GetHiddenLayers()));
             ECSManager.AddComponent<OutputLayerComponent>(entityID, new OutputLayerComponent(brain.GetOutputLayer()));
 
-            ECSManager.AddComponent<OutputComponent>(entityID, new OutputComponent(brain.outputs));
-            ECSManager.AddComponent<InputComponent>(entityID, new InputComponent(brain.inputs, brain.inputsCount));
+            // Use a fresh output array sized to the NN's final layer to avoid accidental sharing before first tick
+            int lastNeurons = brain.layers[brain.layers.Count - 1].NeuronsCount;
+            ECSManager.AddComponent<OutputComponent>(entityID, new OutputComponent(new float[lastNeurons]));
 
+            ECSManager.AddComponent<InputComponent>(entityID, new InputComponent(brain.inputs, brain.inputsCount));
             ECSManager.AddComponent<BiasComponent>(entityID, new BiasComponent(brain.bias));
             ECSManager.AddComponent<SigmoidComponent>(entityID, new SigmoidComponent(brain.p));
+            ECSManager.AddComponent<ActiveComponent>(entityID, new ActiveComponent(true));
+
             entities.Add(entityID, brain);
+        }
+
+        // NEW: Activate/deactivate a single brain
+        public void SetBrainActive(NeuralNetwork brain, bool active)
+        {
+            foreach (var kv in entities)
+            {
+                if (kv.Value == brain)
+                {
+                    var ac = ECSManager.GetComponent<ActiveComponent>(kv.Key);
+                    ac.active = active;
+                    break;
+                }
+            }
         }
 
         private void UpdateInputs()
@@ -320,7 +380,7 @@ namespace IA_Library_MK2
                 current.SettingBrainUpdate(deltaTime);
             }
             foreach (Carnivore current in carnivores)
-            {
+            {       
                 current.SettingBrainUpdate(deltaTime);
             }
         }
@@ -341,6 +401,38 @@ namespace IA_Library_MK2
             }
 
             return resultPlant.position;
+        }
+
+        public MKUtil.Vector2 GetNearestCarnivorePosition(MKUtil.Vector2 position)
+        {
+            Carnivore resultCarn = carnivores[0];
+            float num = (resultCarn.position.x - position.x) * (resultCarn.position.x - position.x) + (resultCarn.position.y - position.y) * (resultCarn.position.y - position.y);
+            foreach (Carnivore carn in carnivores)
+            {
+                float num2 = (carn.position.x - position.x) * (carn.position.x - position.x) + (carn.position.y - position.y) * (carn.position.y - position.y);
+                if (num2 < num)
+                {
+                    num = num2;
+                    resultCarn = carn;
+                }
+            }
+            return resultCarn.position;
+        }
+
+        public MKUtil.Vector2 GetNearestHerbivorePosition(MKUtil.Vector2 position)
+        {
+            Herbivore resultHerb = herbivores[0];
+            float num = (resultHerb.position.x - position.x) * (resultHerb.position.x - position.x) + (resultHerb.position.y - position.y) * (resultHerb.position.y - position.y);
+            foreach (Herbivore herb in herbivores)
+            {
+                float num2 = (herb.position.x - position.x) * (herb.position.x - position.x) + (herb.position.y - position.y) * (herb.position.y - position.y);
+                if (num2 < num)
+                {
+                    num = num2;
+                    resultHerb = herb;
+                }
+            }
+            return resultHerb.position;
         }
 
         private void RandomizePlantsPositions()
@@ -398,7 +490,7 @@ namespace IA_Library_MK2
                 maxY = worldHeight;
             }
 
-            for (int i = 0; i < maxHerbivores * 2; i++)
+            for (int i = 0; i < maxPlants; i++)
             {
                 MKUtil.Vector2 pos = new MKUtil.Vector2();
                 pos.x = r.Next(0, worldWidth);

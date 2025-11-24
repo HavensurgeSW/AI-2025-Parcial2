@@ -21,6 +21,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] Material herbMaterial;
     [SerializeField] Material happyHerbMaterial;
     [SerializeField] Material plantMaterial;
+    [SerializeField] Material carnMaterial;
 
     [SerializeField] TMPro.TextMeshProUGUI generationText;
     [SerializeField] TMPro.TextMeshProUGUI turnText;
@@ -36,6 +37,10 @@ public class GameManager : MonoBehaviour
     public float herbBias = 0f;
     public float herbP = 1.0f;
 
+    public float carnBias = 0f;
+    public float carnP = 1.0f;
+    
+
     bool run = false;
 
 
@@ -43,14 +48,14 @@ public class GameManager : MonoBehaviour
     {
         MKGrid grid = new MKGrid(ConvertToMKVec2(gridSize), cellSize);
 
-        herbStateBrain = new BrainModel(4, new int[] {2}, 2, herbBias, herbP);
+        herbStateBrain = new BrainModel(1, new int[] {}, 1, herbBias, herbP);
         herbMoveBrain = new BrainModel(4, new int[] {3,3 }, 5,herbBias, herbP);
-        herbEatBrain = new BrainModel(2, new int[] {2}, 2, herbBias, herbP);
+        herbEatBrain = new BrainModel(5, new int[] {1}, 5, herbBias, herbP);
         herbEscapeBrain = new BrainModel(4, new int[] {3,3}, 5, herbBias, herbP);
 
-        carnStateBrain = new BrainModel(4, new int[] {2}, 2, herbBias, herbP);
-        carnMoveBrain = new BrainModel(4, new int[] {3,3}, 5, herbBias, herbP);
-        carnEatBrain = new BrainModel(2, new int[] {2}, 2, herbBias, herbP);
+        carnStateBrain = new BrainModel(1, new int[] {}, 1, carnBias, carnP);
+        carnMoveBrain = new BrainModel(4, new int[] {3,3}, 5, carnBias, carnP);
+        carnEatBrain = new BrainModel(5, new int[] {2}, 2, carnBias, carnP);
 
         List<BrainModel> herbData = new List<BrainModel>();
         herbData.Add(herbStateBrain);
@@ -64,7 +69,7 @@ public class GameManager : MonoBehaviour
         carnData.Add(carnEatBrain);
 
 
-        simulation = new Simulation(grid, maxTurnsPerGen, herbData);  
+        simulation = new Simulation(grid, maxTurnsPerGen, herbData, carnData);  
     }
 
     private void Update()
@@ -107,6 +112,11 @@ public class GameManager : MonoBehaviour
             {
                 DrawSquare(new Vector3(agent.position.x, agent.position.y, 0), herbMaterial, 1);
             }
+        }
+
+        foreach (Carnivore agent in simulation.carnivores)
+        {
+            DrawSquare(new Vector3(agent.position.x, agent.position.y, 0), carnMaterial, 1);
         }
     }
 

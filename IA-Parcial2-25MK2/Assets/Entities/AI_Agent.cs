@@ -64,8 +64,8 @@ namespace IA_Library_MK2.Entities
         public abstract void ChooseNextState(float[] outputs);
         public abstract void MoveTo(Vector2 direction);
         public abstract Vector2 GetNearestFoodPosition();
-        public abstract void SettingBrainUpdate(float deltaTime);
         public abstract void SetEatState(bool state);
         public abstract void ApplyFitness();
+        public abstract void SettingBrainUpdate(float deltaTime);
     }
 }

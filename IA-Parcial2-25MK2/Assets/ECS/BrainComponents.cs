@@ -54,6 +54,7 @@ namespace IA_Library_MK2.ECS
             }
         }
     }
+
     public class OutputLayerComponent : ECSComponent
     {
         public Layer layer;
@@ -101,6 +102,14 @@ namespace IA_Library_MK2.ECS
         public BiasComponent(float bias)
         {
             this.bias = bias;
+        }
+    }
+    public class ActiveComponent : ECSComponent
+    {
+        public bool active;
+        public ActiveComponent(bool active)
+        {
+            this.active = active;
         }
     }
 }
