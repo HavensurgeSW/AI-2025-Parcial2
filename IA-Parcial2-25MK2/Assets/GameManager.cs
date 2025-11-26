@@ -67,7 +67,7 @@ public class GameManager : MonoBehaviour
         carnEatBrain = new BrainModel(5, new int[] { 2 }, 2, carnBias, carnP);
 
         scavStateBrain = new BrainModel(4, new int[] { }, 2, 0f, 1.0f);
-        scavFlockBrain = new BrainModel(8, new int[] { 8, 8 }, 8, 0f, 1.0f);
+        scavFlockBrain = new BrainModel(8, new int[] { 8, 8 }, 8, 0.01f, 0.0f);
 
         List<BrainModel> herbData = new List<BrainModel>();
         herbData.Add(herbStateBrain);
@@ -157,14 +157,18 @@ public class GameManager : MonoBehaviour
     }
 
 
-
-    Vector2Int ConvertToUnityVec2(MKUtil.Vector2 vec)
-    {
-        return new Vector2Int(vec.x, vec.y);
-    }
-
     MKUtil.Vector2 ConvertToMKVec2(Vector2Int vec)
     {
         return new MKUtil.Vector2(vec.x, vec.y);
+    }
+
+    public void SaveGeneration()
+    {
+        simulation.SaveSimulationData(simulation.currentGeneration);
+    }
+
+    public void LoadGeneration()
+    {
+        simulation.LoadSimulationData(simulation.currentGeneration);
     }
 }
