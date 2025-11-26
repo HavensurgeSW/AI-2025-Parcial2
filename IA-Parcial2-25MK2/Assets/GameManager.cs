@@ -12,8 +12,8 @@ public class GameManager : MonoBehaviour
 {
     Simulation simulation;
 
-    [SerializeField]Vector2Int gridSize = new Vector2Int(50, 50);
-    [SerializeField]float cellSize = 1.0f;
+    [SerializeField] Vector2Int gridSize = new Vector2Int(50, 50);
+    [SerializeField] float cellSize = 1.0f;
 
     [SerializeField] int maxTurnsPerGen = 100;
 
@@ -45,7 +45,7 @@ public class GameManager : MonoBehaviour
 
     public float carnBias = 0f;
     public float carnP = 1.0f;
-    
+
 
     bool run = false;
 
@@ -57,17 +57,17 @@ public class GameManager : MonoBehaviour
         Application.runInBackground = true;
         MKGrid grid = new MKGrid(ConvertToMKVec2(gridSize), cellSize);
 
-        herbStateBrain = new BrainModel(7, new int[] {}, 3, herbBias, 0.5f);
-        herbMoveBrain = new BrainModel(4, new int[] {3,3 }, 5,herbBias, herbP);
-        herbEatBrain = new BrainModel(5, new int[] {1}, 5, herbBias, herbP);
-        herbEscapeBrain = new BrainModel(4, new int[] {3,3}, 5, herbBias, herbP);
+        herbStateBrain = new BrainModel(7, new int[] { }, 3, herbBias, 0.5f);
+        herbMoveBrain = new BrainModel(4, new int[] { 3, 3 }, 5, herbBias, herbP);
+        herbEatBrain = new BrainModel(5, new int[] { 1 }, 5, herbBias, herbP);
+        herbEscapeBrain = new BrainModel(4, new int[] { 3, 3 }, 5, herbBias, herbP);
 
-        carnStateBrain = new BrainModel(5, new int[] {}, 2, carnBias, carnP);
-        carnMoveBrain = new BrainModel(4, new int[] {3,3}, 5, carnBias, carnP);
-        carnEatBrain = new BrainModel(5, new int[] {2}, 2, carnBias, carnP);
+        carnStateBrain = new BrainModel(5, new int[] { }, 2, carnBias, carnP);
+        carnMoveBrain = new BrainModel(4, new int[] { 3, 3 }, 5, carnBias, carnP);
+        carnEatBrain = new BrainModel(5, new int[] { 2 }, 2, carnBias, carnP);
 
-        scavStateBrain = new BrainModel(6, new int[] { }, 2, 0f, 1.0f);
-        scavFlockBrain = new BrainModel(8, new int[] { 4, 4 }, 6, 0f, 1.0f);
+        scavStateBrain = new BrainModel(4, new int[] { }, 2, 0f, 1.0f);
+        scavFlockBrain = new BrainModel(8, new int[] { 8, 8 }, 8, 0f, 1.0f);
 
         List<BrainModel> herbData = new List<BrainModel>();
         herbData.Add(herbStateBrain);
@@ -75,7 +75,7 @@ public class GameManager : MonoBehaviour
         herbData.Add(herbEscapeBrain);
         herbData.Add(herbEatBrain);
 
-        List<BrainModel> carnData =  new List<BrainModel>();
+        List<BrainModel> carnData = new List<BrainModel>();
         carnData.Add(carnStateBrain);
         carnData.Add(carnMoveBrain);
         carnData.Add(carnEatBrain);
@@ -85,7 +85,7 @@ public class GameManager : MonoBehaviour
         scavData.Add(scavFlockBrain);
 
 
-        simulation = new Simulation(grid, maxTurnsPerGen, herbData, carnData, scavData);  
+        simulation = new Simulation(grid, maxTurnsPerGen, herbData, carnData, scavData);
     }
 
     private void Update()
@@ -158,11 +158,13 @@ public class GameManager : MonoBehaviour
 
 
 
-    Vector2Int ConvertToUnityVec2(MKUtil.Vector2 vec) { 
+    Vector2Int ConvertToUnityVec2(MKUtil.Vector2 vec)
+    {
         return new Vector2Int(vec.x, vec.y);
     }
 
-    MKUtil.Vector2 ConvertToMKVec2(Vector2Int vec) {
+    MKUtil.Vector2 ConvertToMKVec2(Vector2Int vec)
+    {
         return new MKUtil.Vector2(vec.x, vec.y);
     }
 }

@@ -39,13 +39,15 @@ namespace IA_Library_MK2.Entities
 
             Action<MKUtil.Vector2f> setDir = MoveTo;
             Action<int> setEatingCounter;
+            // pass flockingBrain.outputs as the first parameter so flocking controls turning (left/right)
             fsm.AddBehaviour<ScavMoveToEatState>(States.MoveToFood,
-                onEnterParameters: () => { return new object[] { mainBrain, worldPos, minEatRadius, flockingBrain }; },
+                onEnterParameters: () => { return new object[] { flockingBrain, worldPos, minEatRadius, flockingBrain }; },
                 onTickParameters: () =>
                 {
                     return new object[]
                     {
-                        mainBrain.outputs, worldPos, nearFoodPos, minEatRadius, hasEaten, nearHerbivore,
+                        // use flocking outputs as the behaviour inputs (left/right + flocking vectors)
+                        flockingBrain.outputs, worldPos, nearFoodPos, minEatRadius, hasEaten, nearHerbivore,
                         setDir, currentFood, setEatingCounter = b => currentFood = b, dir, rotation, speed,
                         radius, nearBoids, deltaTime
                     };
@@ -63,7 +65,7 @@ namespace IA_Library_MK2.Entities
         public override void Reset()
         {
             hasEaten = false;
-            worldPos = SM.RandomizePositionBetween(new MKUtil.Vector2(0,0),new MKUtil.Vector2(grid.gridSize.x, grid.gridSize.y));
+            worldPos = SM.RandomizePositionBetween(new MKUtil.Vector2(0, 0), new MKUtil.Vector2(grid.gridSize.x, grid.gridSize.y));
             currentFood = 0;
             fsm.ForcedState(States.MoveToFood);
         }
@@ -85,13 +87,10 @@ namespace IA_Library_MK2.Entities
 
         public void Move(float deltaTime)
         {
-            // convert integer grid direction to float vector (implicit conversion Vector2 -> Vector2f)
             Vector2f dirf = dir;
-
-            // apply continuous movement
             worldPos += dirf * speed * deltaTime;
 
- 
+
             int maxX = Math.Max(1, grid.gridSize.x);
             int maxY = Math.Max(1, grid.gridSize.y);
 
@@ -110,7 +109,16 @@ namespace IA_Library_MK2.Entities
             // Guard stateBrain
             if (stateBrain != null)
             {
-                stateBrain.inputs = new[] { position.x, position.y, minEatRadius, nearFoodPos.x, nearFoodPos.y };
+
+                MKUtil.Vector2f dirToFood = new MKUtil.Vector2f(nearFoodPos.x - position.x, nearFoodPos.y - position.y);
+                if (dirToFood != MKUtil.Vector2f.Zero)
+                    dirToFood = MKUtil.Vector2f.Normalize(dirToFood);
+
+                MKUtil.Vector2f forward = dir;
+                if (forward != MKUtil.Vector2f.Zero)
+                    forward = MKUtil.Vector2f.Normalize(forward);
+
+                stateBrain.inputs = new[] { dirToFood.x, dirToFood.y, forward.x, forward.y };
             }
 
             nearBoids = GetNearestAgents() ?? new List<Scavenger>();
@@ -133,8 +141,8 @@ namespace IA_Library_MK2.Entities
 
         public override MKUtil.Vector2 GetNearestFoodPosition()
         {
-           
-               return SM.GetNearestHerbivorePosition(position);
+
+            return SM.GetNearestHerbivorePosition(position);
         }
 
         public Herbivore GetNearestFoodAgent()
@@ -162,7 +170,7 @@ namespace IA_Library_MK2.Entities
             stateBrain.fitnessMultiplier += flockingBrain.fitnessMultiplier + (hasEaten ? 1 : 0);
 
             stateBrain.ApplyFitness();
-        }       
+        }
 
         public override void SetBrain(Genome genome, NeuralNetwork brain)
         {
@@ -206,6 +214,7 @@ public class ScavMoveToEatState : State
 
     public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
     {
+        // now 'brain' will be the flocking brain (produces left/right + flocking vectors)
         brain = parameters[0] as NeuralNetwork;
         position = (MKUtil.Vector2f)(parameters[1]);
         MinEatRadius = (float)(parameters[2]);
@@ -219,6 +228,7 @@ public class ScavMoveToEatState : State
     {
         BehavioursActions behaviour = new BehavioursActions();
 
+        // first parameter is now flockingBrain.outputs (left/right + flocking vectors)
         float[] outputs = parameters[0] as float[];
         position = (MKUtil.Vector2f)(parameters[1]);
         MKUtil.Vector2 nearFoodPos = (MKUtil.Vector2)parameters[2];
@@ -258,6 +268,7 @@ public class ScavMoveToEatState : State
                 brain.fitnessMultiplier -= 0.05f;
             }
 
+            // use flocking brain outputs[0..1] for turning
             float leftValue = outputs[0];
             float rightValue = outputs[1];
 
@@ -283,17 +294,18 @@ public class ScavMoveToEatState : State
             if (flockingBrain == null || flockingBrain.outputs == null)
                 return;
 
-            // ensure outputs length
-            if (flockingBrain.outputs.Length < 6)
+            // ensure outputs length (we expect 8: 2 for turning + 6 for flocking vectors)
+            if (flockingBrain.outputs.Length < 8)
                 return;
 
-            Aligment = new Vector2f(flockingBrain.outputs[0], flockingBrain.outputs[1]);
+            // flocking vectors now start at index 2
+            Aligment = new Vector2f(flockingBrain.outputs[2], flockingBrain.outputs[3]);
             if (Aligment != Vector2f.Zero) Aligment = Vector2f.Normalize(Aligment);
 
-            Cohesion = new Vector2f(flockingBrain.outputs[2], flockingBrain.outputs[3]);
+            Cohesion = new Vector2f(flockingBrain.outputs[4], flockingBrain.outputs[5]);
             if (Cohesion != Vector2f.Zero) Cohesion = Vector2f.Normalize(Cohesion);
 
-            Separation = new Vector2f(flockingBrain.outputs[4], flockingBrain.outputs[5]);
+            Separation = new Vector2f(flockingBrain.outputs[6], flockingBrain.outputs[7]);
             if (Separation != Vector2f.Zero) Separation = Vector2f.Normalize(Separation);
 
             float aligmentWeight = 2;
@@ -415,4 +427,3 @@ public class ScavMoveToEatState : State
         return distance;
     }
 }
-
