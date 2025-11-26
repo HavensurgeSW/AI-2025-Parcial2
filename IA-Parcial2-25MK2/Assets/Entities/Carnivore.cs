@@ -5,6 +5,7 @@ using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
 using MKUtil;
 using System;
+using System.Collections.Generic;
 
 public class Carnivore : AI_Agent
 {
@@ -19,6 +20,12 @@ public class Carnivore : AI_Agent
 
     Vector2 NearestHerbPosition;
     Herbivore NearestHerb;
+
+    // Persistent eating fields
+    public bool isEating = false;
+    public int eatTurnsRemaining = 0;
+    public int maxEating = 1; // carnivore spends one turn eating a killed herb
+    public int eatenCount = 0;
 
     public Carnivore(Simulation sm, MKGrid grid, NeuralNetwork stateBrain, NeuralNetwork moveBrain, NeuralNetwork eatBrain) : base(sm, grid, stateBrain)
     {
@@ -36,7 +43,7 @@ public class Carnivore : AI_Agent
             onEnterParameters: () => new object[] { this.moveBrain, SM },
             onTickParameters: () => new object[]
             {
-                moveBrain.outputs, position, NearestHerbPosition, (Action<MKUtil.Vector2>)MoveTo, grid.gridSize, NearestHerb
+                moveBrain.outputs, position, NearestHerbPosition, (Action<MKUtil.Vector2>)MoveTo, grid.gridSize, NearestHerb, this, (Action)AskForTransition
             },
             onExitParameters: () => new object[] { SM }
         );
@@ -46,10 +53,7 @@ public class Carnivore : AI_Agent
             onEnterParameters: () => new object[] { this.eatBrain, SM },
             onTickParameters: () => new object[]
             {
-                eatBrain.outputs, position, NearestHerbPosition, hasEaten, 0, 2,
-                (Action<bool>)((bool eaten) => { hasEaten = eaten; }),
-                (Action<int>)((int count) => { }),
-                NearestHerb
+                eatBrain.outputs, position, NearestHerbPosition, this, NearestHerb, (Action)AskForTransition
             },
             onExitParameters: () => new object[] {SM }
         );
@@ -63,7 +67,7 @@ public class Carnivore : AI_Agent
     }
     public override void Update(float deltaTime)
     {
-        ChooseNextState(stateBrain.outputs);
+        // no longer call ChooseNextState each tick
         fsm.Tick();
     }
     public override void ApplyFitness()
@@ -81,11 +85,29 @@ public class Carnivore : AI_Agent
 
     public override void ChooseNextState(float[] outputs)
     {
-        if (outputs[0] > 0.0f)
+        // kept for compatibility but no longer invoked from Update
+        if (outputs == null) return;
+        if (outputs.Length >= 1 && outputs[0] > 0.0f)
         {
             fsm.Transition(Flags.OnTransitionMoveToEat);
         }
-        else if (outputs[1] > 0.0f)
+        else if (outputs.Length >= 2 && outputs[1] > 0.0f)
+        {
+            fsm.Transition(Flags.OnTransitionEat);
+        }
+    }
+
+    // New: called by states when conditions occur (reached target, finished eating, etc.)
+    public override void AskForTransition()
+    {
+        if (stateBrain == null || stateBrain.outputs == null) return;
+
+        float[] outputs = stateBrain.outputs;
+        if (outputs.Length >= 1 && outputs[0] > 0.0f)
+        {
+            fsm.Transition(Flags.OnTransitionMoveToEat);
+        }
+        else if (outputs.Length >= 2 && outputs[1] > 0.0f)
         {
             fsm.Transition(Flags.OnTransitionEat);
         }
@@ -114,6 +136,11 @@ public class Carnivore : AI_Agent
 
         hasEaten = false;
 
+        // reset persistent eating fields
+        isEating = false;
+        eatTurnsRemaining = 0;
+        eatenCount = 0;
+
         fsm.ForcedState(States.MoveToFood);
     }
 
@@ -131,12 +158,11 @@ public class Carnivore : AI_Agent
             if (!ReferenceEquals(eatBrain, brain))
                 eatBrain = brain;
         }
-        // stateBrain intentionally ignored (no genome field defined). Add handling if needed later.
     }
 
     public override void SetEatState(bool state)
     {
-        //throw new System.NotImplementedException();
+        // intentionally no-op; eating tracked with isEating/eatenCount
     }
 
     public override void SettingBrainUpdate(float deltaTime)
@@ -157,7 +183,6 @@ public class Carnivore : AI_Agent
         stateInputs[2] = NearestHerbPosition.x;
         stateInputs[3] = NearestHerbPosition.y;
         stateInputs[4] = hasEaten ? 1 : -1;
-
         stateBrain.inputs = stateInputs;
     }
 
@@ -184,13 +209,11 @@ public class Carnivore : AI_Agent
         eatInputs[1] = position.y;
         eatInputs[2] = NearestHerbPosition.x;
         eatInputs[3] = NearestHerbPosition.y;
-        eatInputs[4] = hasEaten ? 1 : -1;
-
         eatBrain.inputs = eatInputs;
     }
 }
 
-
+// state classes updated to accept an optional askForTransition delegate
 public class CarnMoveState : State
 {
     NeuralNetwork brain;
@@ -222,13 +245,15 @@ public class CarnMoveState : State
         var onMove = parameters[3] as Action<Vector2>;
         Vector2 mapSize = (Vector2)parameters[4];
         Herbivore herb = parameters[5] as Herbivore;
+        Carnivore carn = parameters.Length > 6 ? parameters[6] as Carnivore : null;
+        Action askForTransition = parameters.Length > 7 ? parameters[7] as Action : null;
 
         behaviour.AddMultitreadableBehaviours(0, () =>
         {
             int movementPerTurn = 0;
             if (outputs[0] > positiveHalf) movementPerTurn = 2;
-            else if (outputs[0] > negativeHalf && outputs[0]<positiveHalf) movementPerTurn = 1;
-            else if (outputs[0] >= -1) movementPerTurn = 0;
+            else if (outputs[0] > 0) movementPerTurn = 1;
+            else movementPerTurn = 0;
 
             float aux = -1;
             int auxResult = 0;
@@ -239,7 +264,7 @@ public class CarnMoveState : State
                     aux = outputs[i];
                     auxResult = i;
                 }
-            } 
+            }
 
             Vector2 dir = moveUtil.GetDirOnOutput(auxResult);
 
@@ -254,7 +279,6 @@ public class CarnMoveState : State
                 newPos.x = MKMath.Clamp(newPos.x, minX, maxX);
                 newPos.y = MKMath.Clamp(newPos.y, minY, maxY);
 
-                onMove?.Invoke(dir);
 
                 if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
                     (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
@@ -263,12 +287,12 @@ public class CarnMoveState : State
                     break;
                 }
 
-                float distanceFromPlant = MKMath.GetLinearDistanceFrom(newPos, nearHerbPos);
+                float distanceFromHerb = MKMath.GetLinearDistanceFrom(newPos, nearHerbPos);
 
                 if (previousDistance == float.PositiveInfinity)
                     previousDistance = MKMath.GetLinearDistanceFrom(position, nearHerbPos);
 
-                float delta = previousDistance - distanceFromPlant;
+                float delta = previousDistance - distanceFromHerb;
 
                 brain.fitnessReward += delta * 5f;
 
@@ -280,14 +304,20 @@ public class CarnMoveState : State
                 if (remainingDx > 0 && dir.x == 0) brain.fitnessReward -= 0.5f;
                 if (remainingDy > 0 && dir.y == 0) brain.fitnessReward -= 0.3f;
 
-                previousDistance = distanceFromPlant;
-
                 if (newPos.x == nearHerbPos.x && newPos.y == nearHerbPos.y)
                 {
-                    brain.fitnessReward += 10f / (1 + i);
-                    herb.ReceiveDamage();
+                    bool died = herb.ReceiveDamage();
+                    brain.fitnessReward += 10f;
+
+                    if (herb != null && herb.CanBeEaten())
+                    {
+                        askForTransition?.Invoke();
+                    }
                     break;
                 }
+                previousDistance = distanceFromHerb;
+
+                onMove?.Invoke(dir);
             }
 
             brain.fitnessReward -= 0.25f;
@@ -297,7 +327,7 @@ public class CarnMoveState : State
 
     public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
     {
-        Simulation sim = parameters.Length > 1 ? parameters[0] as Simulation : null;
+        Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
         sim?.SetBrainActive(brain, false);
         return default;
     }
@@ -310,7 +340,7 @@ public class CarnEatState : State
     public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
     {
         brain = parameters[0] as NeuralNetwork;
-        sim = parameters[1] as Simulation;
+        sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
         sim?.SetBrainActive(brain, true);
         return default;
     }
@@ -321,47 +351,63 @@ public class CarnEatState : State
         float[] outputs = parameters[0] as float[];
         Vector2 position = (Vector2)parameters[1];
         Vector2 nearFoodPos = (Vector2)parameters[2];
-        bool hasEatenEnoughFood = (bool)parameters[3];
-        int counterEating = (int)parameters[4];
-        int maxEating = (int)parameters[5];
-        var onHasEatenEnoughFood = parameters[6] as Action<bool>;
-        var onEaten = parameters[7] as Action<int>;
-        Herbivore herbivore = parameters[8] as Herbivore;
+        Carnivore carn = parameters.Length > 3 ? parameters[3] as Carnivore : null;
+        Herbivore herb = parameters.Length > 4 ? parameters[4] as Herbivore : null;
+        Action askForTransition = parameters.Length > 5 ? parameters[5] as Action : null;
 
         behaviour.AddMultitreadableBehaviours(0, () =>
         {
-            if (outputs[0] >= 0f)
+            if (carn == null) return;
+
+            // find a herbivore at the carnivore position (if any)
+            Herbivore herbAtPos = sim?.GetHerbivoreByPosition(carn.position);
+
+            // If already in an eating session, consume the turn
+            if (carn.isEating)
             {
-                if (position.x == nearFoodPos.x && position.y== nearFoodPos.y && !hasEatenEnoughFood)
+                carn.eatTurnsRemaining--;
+                brain.fitnessReward += 20f;
+                if (carn.eatTurnsRemaining <= 0)
                 {
-                if (herbivore.CanBeEaten())
+                    carn.isEating = false;
+                    carn.eatenCount++;
+                    carn.hasEaten = true;
+                    // finished eating -> ask whether to transition
+                    askForTransition?.Invoke();
+                }
+                return;
+            }
+
+            // If not eating yet: if brain requests eat and there's a carcass (dead herb) at position, claim and start eating
+            if (outputs != null && outputs.Length > 0 && outputs[0] > 0f && herbAtPos != null && herbAtPos.CanBeEaten())
+            {
+                bool claimed = false;
+                // simple claim: lock the herb instance to avoid race between multiple carnivores
+                lock (herbAtPos)
+                {
+                    if (herbAtPos.CanBeEaten())
                     {
-                        herbivore.ReceiveDamage();
-                        onEaten(++counterEating);
-                        brain.fitnessReward += 30;
-                        brain.fitnessMultiplier += 0.30f;
-                        if (counterEating >= maxEating)
-                        {
-                            brain.fitnessReward += 60;
-                            brain.fitnessMultiplier += 0.10f;
-                            onHasEatenEnoughFood.Invoke(true);
-                        }
+                        // claim it so other carnivores won't try to eat the same herb
+                        herbAtPos.canBeEatenByCarn = false;
+                        claimed = true;
                     }
                 }
-                else if (position.x != nearFoodPos.x || position.y != nearFoodPos.y)
+
+                if (claimed)
                 {
-                    brain.fitnessMultiplier -= 0.05f;
-                }
-            }
-            else
-            {
-                if (position.x == nearFoodPos.x && position.y == nearFoodPos.y && !hasEatenEnoughFood)
-                {
-                    brain.fitnessMultiplier -= 0.05f;
-                }
-                else if (hasEatenEnoughFood)
-                {
-                    brain.fitnessMultiplier += 0.10f;
+                    carn.isEating = true;
+                    carn.eatTurnsRemaining = carn.maxEating;
+                    // consume one turn immediately
+                    carn.eatTurnsRemaining--;
+                    brain.fitnessReward += 20f;
+                    if (carn.eatTurnsRemaining <= 0)
+                    {
+                        carn.isEating = false;
+                        carn.eatenCount++;
+                        carn.hasEaten = true;
+                        // finished eating immediately -> ask for transition
+                        askForTransition?.Invoke();
+                    }
                 }
             }
         });
@@ -369,7 +415,7 @@ public class CarnEatState : State
     }
     public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
     {
-        Simulation sim = parameters.Length > 1 ? parameters[0] as Simulation : null;
+        Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
         sim?.SetBrainActive(brain, false);
         return default;
     }

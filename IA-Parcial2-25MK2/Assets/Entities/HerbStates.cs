@@ -36,9 +36,10 @@ namespace IA_Library_MK2.Entities
             Vector2 position = (Vector2)parameters[1];
             Vector2 nearFoodPos = (Vector2)parameters[2];
             var onMove = parameters[3] as Action<Vector2>;
-            Plant plant = parameters[4] as Plant;
-            Vector2 mapSize = (Vector2)parameters[5];
-            Action onAte = parameters[6] as Action;
+            Action askForTransition = parameters[4] as Action;
+            Plant plant = parameters[5] as Plant;
+            Vector2 mapSize = (Vector2)parameters[6];
+            Herbivore herb = parameters.Length > 7 ? parameters[7] as Herbivore : null;
 
             BehavioursActions behaviour = new BehavioursActions();
             behaviour.AddMultitreadableBehaviours(0, () =>
@@ -48,6 +49,14 @@ namespace IA_Library_MK2.Entities
                 else if (outputs[0] > 0) movementPerTurn = 2;
                 else if (outputs[0] > negativeHalf) movementPerTurn = 1;
                 else movementPerTurn = 0;
+
+                // reward the moveFood brain once when the herb starts moving after having eaten
+                if (herb != null && herb.hasEaten && movementPerTurn > 0 && !herb.movedAfterEatingRewarded)
+                {
+                    brain.fitnessReward += 15f;
+                    brain.fitnessMultiplier += 0.05f;
+                    herb.movedAfterEatingRewarded = true;
+                }
 
                 float aux = -1;
                 int auxResult = 0;
@@ -67,6 +76,10 @@ namespace IA_Library_MK2.Entities
                 int maxX = Math.Max(0, mapSize.x - 1);
                 int maxY = Math.Max(0, mapSize.y - 1);
 
+                // central vertical band (25%..75%) to lightly encourage staying in this band
+                int bandMinY = (int)(mapSize.y / 4f);
+                int bandMaxY = (int)((mapSize.y * 3f) / 4f);
+
                 for (int i = 0; i < movementPerTurn; i++)
                 {
                     Vector2 newPos = new Vector2(position.x + dir.x, position.y + dir.y);
@@ -80,6 +93,17 @@ namespace IA_Library_MK2.Entities
                     {
                         brain.fitnessReward -= 1f;
                         break;
+                    }
+
+                    // small encouragement for being inside the central vertical band
+                    if (newPos.y >= bandMinY && newPos.y <= bandMaxY)
+                    {
+                        brain.fitnessReward += 0.2f;
+                    }
+                    // small penalty for moving into the upper quarter (75%-100%)
+                    else if (newPos.y > bandMaxY)
+                    {
+                        brain.fitnessReward -= 0.5f;
                     }
 
                     float distanceFromPlant = MKMath.GetLinearDistanceFrom(newPos, nearFoodPos);
@@ -103,9 +127,12 @@ namespace IA_Library_MK2.Entities
 
                     if (newPos.x == nearFoodPos.x && newPos.y == nearFoodPos.y)
                     {
-                        brain.fitnessReward += 20f / (1 + i);
-                        plant.Die();
-                        onAte?.Invoke();
+                        // reward arrival to the plant cell — strong immediate incentive
+                        brain.fitnessReward += 50f;
+                        brain.fitnessMultiplier += 0.20f;
+                                               
+                        askForTransition?.Invoke();
+
                         break;
                     }
                 }
@@ -132,51 +159,71 @@ namespace IA_Library_MK2.Entities
             brain = parameters[0] as NeuralNetwork;
             Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
             sim?.SetBrainActive(brain, true);
+            UnityEngine.Debug.Log("Herbivore started eating.");
             return default;
         }
 
         public override BehavioursActions GetTickBehaviour(params object[] parameters)
         {
+            // parameters: outputs, position, nearFoodPos, plant, askForTransition, herbivore, maxEating
             float[] outputs = parameters[0] as float[];
             Vector2 position = (Vector2)parameters[1];
             Vector2 nearFoodPos = (Vector2)parameters[2];
-            bool hasEatenEnoughFood = (bool)parameters[3];
-            int eatingCounter = (int)parameters[4];
-            Plant plant = parameters[5] as Plant;
-            Action<bool> onHasEatenEnoughFood = parameters[6] as Action<bool>;
-            Action<int> onEaten = parameters[7] as Action<int>;
-            int maxEating = (int)parameters[8];
+            Plant plant = parameters[3] as Plant;
+            Action askForTransition = parameters.Length > 4 ? parameters[4] as Action : null;
+            Herbivore herb = parameters.Length > 5 ? parameters[5] as Herbivore : null;
+            int maxEating = parameters.Length > 6 ? (int)parameters[6] : 0;
 
             BehavioursActions behaviour = new BehavioursActions();
             behaviour.AddMultitreadableBehaviours(0, () =>
             {
+                // If there is no plant at the location, do nothing
+                if (plant == null || plant.isDepleted) return;
+
+                // If herb switched to a different plant, reset counter
+                if (herb.currentPlantBeingEaten == null || herb.currentPlantBeingEaten != plant)
+                {
+                    herb.currentPlantBeingEaten = plant;
+                    herb.eatingCounter = 0;
+                }
+
                 if (outputs[0] >= 0f)
                 {
-                    if (position.x == nearFoodPos.x && position.y == nearFoodPos.y && !hasEatenEnoughFood && !plant.isDepleted)
+                    // Herbivore attempts to eat this turn
+                    if (position.x == nearFoodPos.x && position.y == nearFoodPos.y && !herb.hasEaten && !plant.isDepleted)
                     {
                         plant.Eat(1);
-                        onEaten(++eatingCounter);
+                        herb.eatingCounter++;
                         brain.fitnessReward += 20;
-                        if (eatingCounter == maxEating)
+
+                        if (herb.eatingCounter >= maxEating)
                         {
+                            herb.hasEaten = true;
+                            // reset movedAfterEatingRewarded so the next move after eating can be rewarded
+                            herb.movedAfterEatingRewarded = false;
                             brain.fitnessReward += 30;
-                            onHasEatenEnoughFood(true);
+
+                            // finished eating -> let the agent ask for a transition
+                            askForTransition?.Invoke();
+                            herb.eatingCounter = 0;
                         }
                     }
-                    else if (hasEatenEnoughFood || (position.x != nearFoodPos.x && position.y == nearFoodPos.y))
+                    else if (herb.hasEaten || (position.x != nearFoodPos.x && position.y == nearFoodPos.y))
                     {
                         brain.fitnessMultiplier -= 0.05f;
                     }
                 }
                 else
                 {
-                    if (position.x != nearFoodPos.x && position.y == nearFoodPos.y && !hasEatenEnoughFood)
+                    if (position.x != nearFoodPos.x && position.y == nearFoodPos.y && !herb.hasEaten)
                     {
                         brain.fitnessMultiplier -= 0.05f;
                     }
-                    else if (hasEatenEnoughFood)
+                    else if (herb.hasEaten)
                     {
                         brain.fitnessMultiplier += 0.10f;
+                        // optionally ask for transition if already eaten
+                        askForTransition?.Invoke();
                     }
                 }
             });
@@ -218,6 +265,7 @@ namespace IA_Library_MK2.Entities
             Vector2 position = (Vector2)parameters[1];
             Vector2 nearEnemyPos = (Vector2)parameters[2];
             var onMove = parameters[3] as Action<Vector2>;
+            Action askForTransition = parameters.Length > 4 ? parameters[4] as Action : null;
 
             BehavioursActions behaviour = new BehavioursActions();
             behaviour.AddMultitreadableBehaviours(0, () =>
@@ -249,6 +297,9 @@ namespace IA_Library_MK2.Entities
                 {
                     brain.fitnessReward += 20;
                     brain.fitnessMultiplier += 0.10f;
+
+                    // if moving away successfully, ask agent if it wants to transition back to another state
+                    askForTransition?.Invoke();
                 }
                 else
                 {

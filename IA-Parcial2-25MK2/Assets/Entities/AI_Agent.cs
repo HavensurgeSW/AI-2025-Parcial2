@@ -67,5 +67,6 @@ namespace IA_Library_MK2.Entities
         public abstract void SetEatState(bool state);
         public abstract void ApplyFitness();
         public abstract void SettingBrainUpdate(float deltaTime);
+        public abstract void AskForTransition();
     }
 }

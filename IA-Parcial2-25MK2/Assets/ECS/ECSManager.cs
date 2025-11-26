@@ -9,7 +9,7 @@ namespace IA_Library_MK2.ECS
 
     public static class ECSManager
     {
-        private static readonly ParallelOptions parallelOptions = new ParallelOptions() { MaxDegreeOfParallelism = 32 };
+        private static readonly ParallelOptions parallelOptions = new ParallelOptions() { MaxDegreeOfParallelism = 64 };
 
         private static ConcurrentDictionary<uint, ECSEntity> entities = null;
         private static ConcurrentDictionary<Type, ConcurrentDictionary<uint, ECSComponent>> components = null;

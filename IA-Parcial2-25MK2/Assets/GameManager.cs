@@ -18,10 +18,12 @@ public class GameManager : MonoBehaviour
     [SerializeField] int maxTurnsPerGen = 100;
 
     [SerializeField] Mesh cube;
+    [SerializeField] Mesh sphere;
     [SerializeField] Material herbMaterial;
     [SerializeField] Material happyHerbMaterial;
     [SerializeField] Material plantMaterial;
     [SerializeField] Material carnMaterial;
+    [SerializeField] Material scavMaterial;
 
     [SerializeField] TMPro.TextMeshProUGUI generationText;
     [SerializeField] TMPro.TextMeshProUGUI turnText;
@@ -34,6 +36,10 @@ public class GameManager : MonoBehaviour
     BrainModel carnStateBrain;
     BrainModel carnMoveBrain;
     BrainModel carnEatBrain;
+
+    BrainModel scavStateBrain;
+    BrainModel scavFlockBrain;
+
     public float herbBias = 0f;
     public float herbP = 1.0f;
 
@@ -43,12 +49,15 @@ public class GameManager : MonoBehaviour
 
     bool run = false;
 
+    // cached sphere mesh for DrawSphere
+    private Mesh sphereMesh;
 
     private void Awake()
     {
+        Application.runInBackground = true;
         MKGrid grid = new MKGrid(ConvertToMKVec2(gridSize), cellSize);
 
-        herbStateBrain = new BrainModel(7, new int[] {}, 3, herbBias, herbP);
+        herbStateBrain = new BrainModel(7, new int[] {}, 3, herbBias, 0.5f);
         herbMoveBrain = new BrainModel(4, new int[] {3,3 }, 5,herbBias, herbP);
         herbEatBrain = new BrainModel(5, new int[] {1}, 5, herbBias, herbP);
         herbEscapeBrain = new BrainModel(4, new int[] {3,3}, 5, herbBias, herbP);
@@ -56,6 +65,9 @@ public class GameManager : MonoBehaviour
         carnStateBrain = new BrainModel(5, new int[] {}, 2, carnBias, carnP);
         carnMoveBrain = new BrainModel(4, new int[] {3,3}, 5, carnBias, carnP);
         carnEatBrain = new BrainModel(5, new int[] {2}, 2, carnBias, carnP);
+
+        scavStateBrain = new BrainModel(6, new int[] { }, 2, 0f, 1.0f);
+        scavFlockBrain = new BrainModel(8, new int[] { 4, 4 }, 6, 0f, 1.0f);
 
         List<BrainModel> herbData = new List<BrainModel>();
         herbData.Add(herbStateBrain);
@@ -68,8 +80,12 @@ public class GameManager : MonoBehaviour
         carnData.Add(carnMoveBrain);
         carnData.Add(carnEatBrain);
 
+        List<BrainModel> scavData = new List<BrainModel>();
+        scavData.Add(scavStateBrain);
+        scavData.Add(scavFlockBrain);
 
-        simulation = new Simulation(grid, maxTurnsPerGen, herbData, carnData);  
+
+        simulation = new Simulation(grid, maxTurnsPerGen, herbData, carnData, scavData);  
     }
 
     private void Update()
@@ -98,7 +114,7 @@ public class GameManager : MonoBehaviour
     {
         foreach (Plant plant in simulation.grid.plants)
         {
-            if(!plant.isDepleted)
+            if (!plant.isDepleted)
                 DrawSquare(new Vector3(plant.position.x, plant.position.y, 0), plantMaterial, 1);
         }
 
@@ -118,6 +134,11 @@ public class GameManager : MonoBehaviour
         {
             DrawSquare(new Vector3(agent.position.x, agent.position.y, 0), carnMaterial, 1);
         }
+
+        foreach (Scavenger agent in simulation.scavengers)
+        {
+            DrawSphere(new Vector3(agent.worldPos.x, agent.worldPos.y, 0), scavMaterial, 1f);
+        }
     }
 
     private void DrawSquare(Vector3 position, Material color, float squareSize)
@@ -127,6 +148,15 @@ public class GameManager : MonoBehaviour
             Matrix4x4.TRS(position, Quaternion.identity, new Vector3(squareSize, squareSize, squareSize));
         Graphics.DrawMeshNow(cube, matrix);
     }
+
+    private void DrawSphere(Vector3 position, Material material, float radius)
+    {
+        material.SetPass(0);
+        Matrix4x4 matrix = Matrix4x4.TRS(position, Quaternion.identity, new Vector3(radius, radius, radius));
+        Graphics.DrawMeshNow(sphere, matrix);
+    }
+
+
 
     Vector2Int ConvertToUnityVec2(MKUtil.Vector2 vec) { 
         return new Vector2Int(vec.x, vec.y);
