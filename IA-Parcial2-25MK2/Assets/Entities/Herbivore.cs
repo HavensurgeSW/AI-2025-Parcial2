@@ -30,6 +30,7 @@ namespace IA_Library_MK2.Entities
         public int lives = 2;
         public bool hasEaten = false;
         public bool canBeEatenByCarn = false; 
+        public bool canBeEatenByScav = false;
 
 
         public bool movedAfterEatingRewarded = false;

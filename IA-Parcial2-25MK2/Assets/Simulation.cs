@@ -808,6 +808,60 @@ namespace IA_Library_MK2
             }
         }
 
+        public void SaveContigencyData(int generation)
+        {
+            if (epochData == null || epochData.Count == 0) return;
+            string appBase = AppDomain.CurrentDomain.BaseDirectory ?? Application.persistentDataPath;
+            string contingencyDir = Path.Combine(appBase, "Contigency");
+
+            try
+            {
+                Directory.CreateDirectory(contingencyDir);
+
+                var existingFiles = Directory.GetFiles(contingencyDir, "*", SearchOption.TopDirectoryOnly);
+                foreach (var f in existingFiles)
+                {
+                    try
+                    {
+                        File.Delete(f);
+                    }
+                    catch (Exception exDel)
+                    {
+                        Debug.LogWarning($"Failed to delete old contingency file {f}: {exDel.Message}");
+                    }
+                }
+
+                // Save one file per NeuralData role. Filename does NOT include generation/index so it stays a single copy.
+                for (int i = 0; i < epochData.Count; i++)
+                {
+                    var nd = epochData[i];
+                    if (nd == null) continue;
+
+                    var data = SaveSystem.FromNeuralData(nd);
+                    if (data == null) continue;
+
+                    string role = GetRoleName(nd);
+                    // single copy per role: same filename every time
+                    string fileName = $"brain_{role}.json";
+                    string path = Path.Combine(contingencyDir, fileName);
+
+                    try
+                    {
+                        SaveSystem.SaveBrain(path, data, prettyPrint: true);
+                        Debug.Log($"[Contigency] Saved brain ({role}) generation {generation} -> {path}");
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogError($"[Contigency] Failed to save brain ({role}) generation {generation}: {ex.Message}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"Failed to prepare Contigency folder: {ex.Message}");
+            }
+        }
+
         private string GetRoleName(NeuralData nd)
         {
             if (nd == null) return "unknown";

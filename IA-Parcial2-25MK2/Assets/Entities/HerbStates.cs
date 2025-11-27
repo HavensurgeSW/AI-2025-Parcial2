@@ -159,7 +159,6 @@ namespace IA_Library_MK2.Entities
             brain = parameters[0] as NeuralNetwork;
             Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
             sim?.SetBrainActive(brain, true);
-            UnityEngine.Debug.Log("Herbivore started eating.");
             return default;
         }
 
@@ -177,10 +176,10 @@ namespace IA_Library_MK2.Entities
             BehavioursActions behaviour = new BehavioursActions();
             behaviour.AddMultitreadableBehaviours(0, () =>
             {
-                // If there is no plant at the location, do nothing
+   
                 if (plant == null || plant.isDepleted) return;
 
-                // If herb switched to a different plant, reset counter
+
                 if (herb.currentPlantBeingEaten == null || herb.currentPlantBeingEaten != plant)
                 {
                     herb.currentPlantBeingEaten = plant;
@@ -189,12 +188,13 @@ namespace IA_Library_MK2.Entities
 
                 if (outputs[0] >= 0f)
                 {
-                    // Herbivore attempts to eat this turn
+                    
                     if (position.x == nearFoodPos.x && position.y == nearFoodPos.y && !herb.hasEaten && !plant.isDepleted)
                     {
                         plant.Eat(1);
                         herb.eatingCounter++;
                         brain.fitnessReward += 20;
+                        herb.canRepoduce = true;
 
                         if (herb.eatingCounter >= maxEating)
                         {

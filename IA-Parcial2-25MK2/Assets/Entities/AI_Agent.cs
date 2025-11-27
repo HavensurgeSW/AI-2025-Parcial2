@@ -43,6 +43,7 @@ namespace IA_Library_MK2.Entities
         public bool eaten = false;
         public int maxFood;
         public int currentFood;
+        public bool canRepoduce = false;
 
         public AI_Agent()
         {

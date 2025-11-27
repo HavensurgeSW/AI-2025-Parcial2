@@ -1082,6 +1082,7 @@ MonoBehaviour:
   sphere: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
   herbMaterial: {fileID: 2100000, guid: a6f41cb51564ef94587f79223787f172, type: 2}
   happyHerbMaterial: {fileID: 2100000, guid: e4a3e169c53ed7a4b8da662f44547d01, type: 2}
+  carcassMaterial: {fileID: 2100000, guid: ba8e8496694434743a80448b3a64f77c, type: 2}
   plantMaterial: {fileID: 2100000, guid: 6dfc77cecd0ee3445bd12290f811b46f, type: 2}
   carnMaterial: {fileID: 2100000, guid: 28b99948b5559c944b0cac31c1d34d6b, type: 2}
   scavMaterial: {fileID: 2100000, guid: a3071fafe287ae84ea2a5292c0cb0c4e, type: 2}

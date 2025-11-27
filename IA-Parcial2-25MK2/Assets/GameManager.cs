@@ -21,6 +21,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] Mesh sphere;
     [SerializeField] Material herbMaterial;
     [SerializeField] Material happyHerbMaterial;
+    [SerializeField] Material carcassMaterial;
     [SerializeField] Material plantMaterial;
     [SerializeField] Material carnMaterial;
     [SerializeField] Material scavMaterial;
@@ -120,7 +121,12 @@ public class GameManager : MonoBehaviour
 
         foreach (Herbivore agent in simulation.herbivores)
         {
-            if (agent.hasEaten)
+            if (agent.canBeEatenByScav)
+            {
+                DrawSquare(new Vector3(agent.position.x, agent.position.y, 0), carcassMaterial, 1);
+                continue;
+            }            
+            else if (agent.hasEaten)
             {
                 DrawSquare(new Vector3(agent.position.x, agent.position.y, 0), happyHerbMaterial, 1);
             }

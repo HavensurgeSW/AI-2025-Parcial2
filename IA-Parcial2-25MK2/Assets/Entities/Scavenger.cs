@@ -49,7 +49,7 @@ namespace IA_Library_MK2.Entities
                         // use flocking outputs as the behaviour inputs (left/right + flocking vectors)
                         flockingBrain.outputs, worldPos, nearFoodPos, minEatRadius, hasEaten, nearHerbivore,
                         setDir, currentFood, setEatingCounter = b => currentFood = b, dir, rotation, speed,
-                        radius, nearBoids, deltaTime
+                        radius, nearBoids, deltaTime, this
                     };
                 });
 
@@ -212,6 +212,11 @@ public class ScavMoveToEatState : State
     float positiveHalf;
     float negativeHalf;
 
+    // counter to track scavenger staying near a dead herb for reproduction eligibility
+    private int nearDeadHerbCounter = 0;
+    private const float DeadHerbRadius = 6f; // 6 tiles
+    private const int RequiredTurnsNearDeadHerb = 30; // 30 turns
+
     public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
     {
         // now 'brain' will be the flocking brain (produces left/right + flocking vectors)
@@ -245,6 +250,9 @@ public class ScavMoveToEatState : State
         List<Scavenger> nearScavengers = parameters[13] as List<Scavenger>;
         float deltaTime = (float)parameters[14];
 
+        // scavenger instance passed as last param (index 15 in the calling array)
+        Scavenger scav = parameters.Length > 15 ? parameters[15] as Scavenger : null;
+
         behaviour.AddMultitreadableBehaviours(0, () =>
         {
             List<Vector2f> newPositions = new List<Vector2f> { nearFoodPos };
@@ -267,6 +275,53 @@ public class ScavMoveToEatState : State
             {
                 brain.fitnessMultiplier -= 0.05f;
             }
+
+            // ---- new: detect dead herbivore and toggle scavenger reproduction eligibility ----
+            if (herbivore != null)
+            {
+                bool isDeadHerb = false;
+                try
+                {
+                    // prefer existing API if available
+                    isDeadHerb = (herbivore.lives <= 0) || herbivore.CanBeEaten();
+                }
+                catch
+                {
+                    isDeadHerb = (herbivore.lives <= 0);
+                }
+
+                if (isDeadHerb)
+                {
+                    // compute distance between scavenger position and herbivore position
+                    var herbPos = new Vector2f(herbivore.position.x, herbivore.position.y);
+                    float distToHerb = Vector2f.Distance(position, herbPos);
+
+                    if (distToHerb <= DeadHerbRadius)
+                    {
+                        nearDeadHerbCounter++;
+                        // when sustained for required turns, grant reproduction eligibility
+                        if (nearDeadHerbCounter >= RequiredTurnsNearDeadHerb)
+                        {
+                            if (scav != null)
+                                scav.canRepoduce = true;
+                            brain.fitnessReward += 5f;
+                        }
+                    }
+                    else
+                    {
+                        // left the area -> reset
+                        if (nearDeadHerbCounter > 0) nearDeadHerbCounter = 0;
+                        if (scav != null && scav.canRepoduce) scav.canRepoduce = false;
+                    }
+                }
+                else
+                {
+                    // herb is not dead -> reset counter and flag
+                    if (nearDeadHerbCounter > 0) nearDeadHerbCounter = 0;
+                    if (scav != null && scav.canRepoduce) scav.canRepoduce = false;
+                }
+            }
+            // -------------------------------------------------------------------------------
 
             // use flocking brain outputs[0..1] for turning
             float leftValue = outputs[0];

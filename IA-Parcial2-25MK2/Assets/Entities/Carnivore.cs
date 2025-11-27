@@ -103,11 +103,11 @@ public class Carnivore : AI_Agent
         if (stateBrain == null || stateBrain.outputs == null) return;
 
         float[] outputs = stateBrain.outputs;
-        if (outputs.Length >= 1 && outputs[0] > 0.0f)
+        if (outputs[0] > 0.0f)
         {
             fsm.Transition(Flags.OnTransitionMoveToEat);
         }
-        else if (outputs.Length >= 2 && outputs[1] > 0.0f)
+        else if (outputs[0] < 0.0f)
         {
             fsm.Transition(Flags.OnTransitionEat);
         }
@@ -358,13 +358,12 @@ public class CarnEatState : State
         behaviour.AddMultitreadableBehaviours(0, () =>
         {
             if (carn == null) return;
-
-            // find a herbivore at the carnivore position (if any)
             Herbivore herbAtPos = sim?.GetHerbivoreByPosition(carn.position);
 
             // If already in an eating session, consume the turn
             if (carn.isEating)
             {
+                carn.canRepoduce = true;
                 carn.eatTurnsRemaining--;
                 brain.fitnessReward += 20f;
                 if (carn.eatTurnsRemaining <= 0)
@@ -382,13 +381,13 @@ public class CarnEatState : State
             if (outputs != null && outputs.Length > 0 && outputs[0] > 0f && herbAtPos != null && herbAtPos.CanBeEaten())
             {
                 bool claimed = false;
-                // simple claim: lock the herb instance to avoid race between multiple carnivores
                 lock (herbAtPos)
                 {
                     if (herbAtPos.CanBeEaten())
                     {
                         // claim it so other carnivores won't try to eat the same herb
                         herbAtPos.canBeEatenByCarn = false;
+                        herbAtPos.canBeEatenByScav = true;
                         claimed = true;
                     }
                 }
