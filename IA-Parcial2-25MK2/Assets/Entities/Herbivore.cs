@@ -206,21 +206,21 @@ namespace IA_Library_MK2.Entities
             eaten = false;
             currentFood = 0;
 
-            // reset persistent eating tracking
             eatingCounter = 0;
             currentPlantBeingEaten = null;
 
             position.y = 0;
 
-            moveFoodBrain.ResetFitness();
-            stateBrain.ResetFitness();
-            eatBrain.ResetFitness();
+            moveFoodBrain?.ResetFitness();
+            moveToEscapeBrain?.ResetFitness();
+            stateBrain?.ResetFitness();
+            eatBrain?.ResetFitness();
 
-            // reset eatable flag to "not eatable" (alive)
             canBeEatenByCarn = false;
+            canBeEatenByScav = false;
 
-            // reset move-after-eating reward flag
             movedAfterEatingRewarded = false;
+            canRepoduce = false;
 
             fsm.ForcedState(States.MoveToFood);
         }
@@ -234,11 +234,10 @@ namespace IA_Library_MK2.Entities
         public bool ReceiveDamage()
         {
             lives--;
-            Debug.Log($"ouch!");
             if (lives <= 0)
             {
-                Debug.Log($"The heavy is dead!");    
                 canBeEatenByCarn = true;
+                canBeEatenByScav = true;
                 fsm.ForcedState(States.Dead);
                 return true;
             }

@@ -64,9 +64,24 @@ namespace IA_Library_MK2.Entities
 
         public override void Reset()
         {
-            hasEaten = false;
-            worldPos = SM.RandomizePositionBetween(new MKUtil.Vector2(0, 0), new MKUtil.Vector2(grid.gridSize.x, grid.gridSize.y));
+           
+            eaten = false;
+            canRepoduce = false;
             currentFood = 0;
+
+            worldPos = SM.RandomizePositionBetween(new MKUtil.Vector2(0, 0), new MKUtil.Vector2(grid.gridSize.x, grid.gridSize.y));
+            position.x = (int)Math.Floor(worldPos.x);
+            position.y = (int)Math.Floor(worldPos.y);
+
+            dir = new MKUtil.Vector2f(1, 1);
+            rotation = 0f;
+
+            stateBrain?.ResetFitness();
+            flockingBrain?.ResetFitness();
+
+            nearBoids?.Clear();
+            nearHerbivore = null;
+
             fsm.ForcedState(States.MoveToFood);
         }
 

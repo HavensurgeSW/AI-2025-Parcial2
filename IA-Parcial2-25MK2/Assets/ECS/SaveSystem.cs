@@ -2,8 +2,8 @@ using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
-using UnityEngine;
 using IA_Library_MK2.NN;
+using UnityEngine;
 
 namespace IA_Library_MK2.ECS
 {
@@ -22,14 +22,11 @@ namespace IA_Library_MK2.ECS
 
             public List<LayerWeights> LayerWeights;
 
-            // Simulation configuration fields
             public int EliteCount;
             public float MutationChance;
             public float MutationRate;
             public int Generation;
 
-            // Optional metadata / global params (kept for convenience)
-            // If you need per-neuron parameters other than biases/p, add them to LayerWeights.
             public Dictionary<string, string> Meta;
         }
 
@@ -55,10 +52,6 @@ namespace IA_Library_MK2.ECS
             string json = JsonUtility.ToJson(data, prettyPrint);
             File.WriteAllText(filePath, json);
         }
-
-        /// <summary>
-        /// Load BrainSaveData from disk. Returns null if file not found or deserialization fails.
-        /// </summary>
         public static BrainSaveData LoadBrain(string filePath)
         {
             if (string.IsNullOrEmpty(filePath))
@@ -89,7 +82,6 @@ namespace IA_Library_MK2.ECS
             data.InputCount = brain.inputsCount;
             data.OutputCount = brain.outputs != null ? brain.outputs.Length : 0;
 
-            // Hidden layers
             var hiddenLayers = brain.GetHiddenLayers();
             data.HiddenLayerCount = hiddenLayers != null ? hiddenLayers.Length : 0;
             data.NeuronsPerHiddenLayer = data.HiddenLayerCount > 0
@@ -101,7 +93,6 @@ namespace IA_Library_MK2.ECS
 
             data.LayerWeights = new List<LayerWeights>();
 
-            // Use the runtime layers list to pull per-layer weights and sizes
             foreach (var layer in brain.layers)
             {
                 var lw = new LayerWeights();
@@ -109,7 +100,6 @@ namespace IA_Library_MK2.ECS
                 lw.ToCount = layer.NeuronsCount;
                 lw.Weights = layer.GetWeights() ?? Array.Empty<float>();
 
-                // NeuronLayer stores bias/p privately; fall back to network-wide bias/p
                 lw.Biases = Enumerable.Repeat(brain.bias, lw.ToCount).ToArray();
                 lw.P = Enumerable.Repeat(brain.p, lw.ToCount).ToArray();
 
@@ -125,7 +115,6 @@ namespace IA_Library_MK2.ECS
 
             int[] hidden = data.NeuronsPerHiddenLayer ?? Array.Empty<int>();
 
-            // Determine bias/p from first layer's Biases/P if present, otherwise use defaults
             float bias = 1f;
             float p = 0.5f;
             if (data.LayerWeights != null && data.LayerWeights.Count > 0)
@@ -137,7 +126,7 @@ namespace IA_Library_MK2.ECS
 
             var brain = new NeuralNetwork(data.InputCount, hidden, data.OutputCount, bias, p);
 
-            // Concatenate per-layer flattened weights into the single array expected by SetWeights
+            // Concateno todas las weights de las capas y las asigno
             if (data.LayerWeights != null && data.LayerWeights.Count > 0)
             {
                 int total = data.LayerWeights.Sum(l => (l.Weights?.Length) ?? 0);
@@ -150,18 +139,9 @@ namespace IA_Library_MK2.ECS
                     offset += l.Weights.Length;
                 }
 
-                // Only set weights if sizes match - SetWeights will apply them appropriately in the runtime class
-                if (all.Length > 0)
-                {
-                    try
-                    {
-                        brain.SetWeights(all);
-                    }
-                    catch
-                    {
-                        // If SetWeights fails due to mismatch, leave default weights: caller can handle/log
-                    }
-                }
+
+                brain.SetWeights(all);
+
             }
 
             // Restore inputs/outputs if present

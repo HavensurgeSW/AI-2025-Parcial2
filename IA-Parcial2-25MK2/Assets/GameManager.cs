@@ -50,9 +50,6 @@ public class GameManager : MonoBehaviour
 
     bool run = false;
 
-    // cached sphere mesh for DrawSphere
-    private Mesh sphereMesh;
-
     private void Awake()
     {
         Application.runInBackground = true;

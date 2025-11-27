@@ -7,9 +7,7 @@ using IA_Library_MK2.Entities;
 using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
 using MKUtil;
-using Unity.VisualScripting;
-using UnityEngine;
-using UnityEngine.UIElements;
+
 
 namespace IA_Library_MK2
 {
@@ -185,17 +183,11 @@ namespace IA_Library_MK2
         void NewGeneration()
         {
             int finishedGeneration = currentGeneration;
-            // Save every 300 generations (300, 600, 900, ...)
-            if (finishedGeneration % 20 == 0)
-            {
-                try
-                {
-                    SaveSimulationData(finishedGeneration);
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogError($"Failed saving simulation data for generation {finishedGeneration}: {ex.Message}");
-                }
+
+            if (finishedGeneration % 500 == 0)
+            {  
+                
+                SaveSimulationData(finishedGeneration);              
             }
 
             currentGeneration++;
@@ -251,13 +243,13 @@ namespace IA_Library_MK2
                 }
                 else
                 {
-                    // Reset the brain being used for selection (moveFoodBrain)
+
                     current.moveFoodBrain.ResetFitness();
                 }
                 totalFitness += current.moveFoodBrain.fitness;
             }   
 
-            survivingHerbs = count; //Cambiar valor a = count cuando se habilite lo de arriba
+            survivingHerbs = count; 
 
             bool isGenerationDead = (count <= 1);
             averageHerbFitness = count < 1 ? 0f : totalFitness / herbivores.Count;
@@ -346,20 +338,63 @@ namespace IA_Library_MK2
                 ECSManager.GetComponent<OutputLayerComponent>(e.Key).layer = e.Value.GetOutputLayer();
             }
         }
+
+        // updated: handle extinction by saving previous genomes and using higher mutation rates
         void EpochSingle(List<NeuralNetwork> brains, bool exctinct, NeuralData brainData) {
-            GeneticAlgorithm ga = (brainData != null)
-                ? new GeneticAlgorithm(brainData.eliteCount, brainData.mutationChance, brainData.mutationRate)
-                : GenAl;
+            if (brains == null || brains.Count == 0) return;
 
-            Genome[] newGenomes = ga.Epoch(GeneticAlgorithm.GetGenomes(brains));
-            if (brainData != null) brainData.lastGenome = newGenomes;
-
-            for (int i = 0; i < brains.Count; i++)
+            // If extinct, capture previous genomes, save contingency, then epoch with higher mutation rates
+            if (exctinct)
             {
-                brains[i].SetWeights(newGenomes[i].genome);
-                herbivores[i].SetBrain(newGenomes[i], brains[i]);
+
+                    // capture population before modification
+                    Genome[] prevGenomes = GeneticAlgorithm.GetGenomes(brains);
+                    if (brainData != null) brainData.lastGenome = prevGenomes;
+
+                    // persist a contingency copy (single-file per role)
+                    SaveContigencyData(currentGeneration);
+
+                    // compute increased mutation parameters (clamp to 1.0)
+                    int elite = brainData != null ? brainData.eliteCount : 6;
+                    double increasedMutationChance = brainData != null
+                        ? Math.Min(1.0, brainData.mutationChance * 2.0 + 0.1)
+                        : 0.25;
+                    double increasedMutationRate = brainData != null
+                        ? Math.Min(1.0, brainData.mutationRate * 2.0 + 0.1)
+                        : 0.6;
+
+                    GeneticAlgorithm ga = new GeneticAlgorithm(elite, (float)increasedMutationChance, (float)increasedMutationRate);
+
+                    Genome[] newGenomes = ga.Epoch(prevGenomes);
+                    if (brainData != null) brainData.lastGenome = newGenomes;
+
+                    // apply new genomes to runtime brains and agents
+                    for (int i = 0; i < brains.Count && i < newGenomes.Length; i++)
+                    {
+                        brains[i].SetWeights(newGenomes[i].genome);
+                        if (i < herbivores.Count)
+                            herbivores[i].SetBrain(newGenomes[i], brains[i]);
+                    }
+                
+            }
+            else
+            {
+                // normal evolution path
+                GeneticAlgorithm ga = (brainData != null)
+                    ? new GeneticAlgorithm(brainData.eliteCount, brainData.mutationChance, brainData.mutationRate)
+                    : GenAl;
+
+                Genome[] newGenomes = ga.Epoch(GeneticAlgorithm.GetGenomes(brains));
+                if (brainData != null) brainData.lastGenome = newGenomes;
+
+                for (int i = 0; i < brains.Count; i++)
+                {
+                    brains[i].SetWeights(newGenomes[i].genome);
+                    herbivores[i].SetBrain(newGenomes[i], brains[i]);
+                }
             }
 
+            // update ECS components for any entities using these brains
             foreach (KeyValuePair<uint, NeuralNetwork> e in entities)
             {
                 ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
@@ -367,20 +402,63 @@ namespace IA_Library_MK2
                 ECSManager.GetComponent<OutputLayerComponent>(e.Key).layer = e.Value.GetOutputLayer();
             }
         }
+
+        // updated: carnivore version with extinction handling
         void EpochSingleCarnivores(List<NeuralNetwork> brains, bool exctinct, NeuralData brainData)
         {
-            GeneticAlgorithm ga = (brainData != null)
-                ? new GeneticAlgorithm(brainData.eliteCount, brainData.mutationChance, brainData.mutationRate)
-                : GenAl;
+            if (brains == null || brains.Count == 0) return;
 
-            Genome[] newGenomes = ga.Epoch(GeneticAlgorithm.GetGenomes(brains));
-            if (brainData != null) brainData.lastGenome = newGenomes;
-
-            for (int i = 0; i < brains.Count; i++)
+            if (exctinct)
             {
-                brains[i].SetWeights(newGenomes[i].genome);
-                if (i < carnivores.Count)
-                    carnivores[i].SetBrain(newGenomes[i], brains[i]);
+               
+                    Genome[] prevGenomes = GeneticAlgorithm.GetGenomes(brains);
+                    if (brainData != null) brainData.lastGenome = prevGenomes;
+
+                    SaveContigencyData(currentGeneration);
+
+                    int elite = brainData != null ? brainData.eliteCount : 6;
+                    double increasedMutationChance = brainData != null
+                        ? Math.Min(1.0, brainData.mutationChance * 2.0 + 0.1)
+                        : 0.25;
+                    double increasedMutationRate = brainData != null
+                        ? Math.Min(1.0, brainData.mutationRate * 2.0 + 0.1)
+                        : 0.6;
+
+                    GeneticAlgorithm ga = new GeneticAlgorithm(elite, (float)increasedMutationChance, (float)increasedMutationRate);
+
+                    Genome[] newGenomes = ga.Epoch(prevGenomes);
+                    if (brainData != null) brainData.lastGenome = newGenomes;
+
+                    for (int i = 0; i < brains.Count && i < newGenomes.Length; i++)
+                    {
+                        brains[i].SetWeights(newGenomes[i].genome);
+                        if (i < carnivores.Count)
+                            carnivores[i].SetBrain(newGenomes[i], brains[i]);
+                    }
+                 
+
+            }
+            else
+            {
+                GeneticAlgorithm ga;
+                if (brainData != null)
+                {
+                    ga = new GeneticAlgorithm(brainData.eliteCount, brainData.mutationChance, brainData.mutationRate);
+                }
+                else
+                {
+                    ga = GenAl;
+                }
+
+                Genome[] newGenomes = ga.Epoch(GeneticAlgorithm.GetGenomes(brains));
+                if (brainData != null) brainData.lastGenome = newGenomes;
+
+                for (int i = 0; i < brains.Count; i++)
+                {
+                    brains[i].SetWeights(newGenomes[i].genome);
+                    if (i < carnivores.Count)
+                        carnivores[i].SetBrain(newGenomes[i], brains[i]);
+                }
             }
 
             foreach (KeyValuePair<uint, NeuralNetwork> e in entities)
@@ -465,8 +543,6 @@ namespace IA_Library_MK2
 
                         if (s.stateBrain != null) scavStateBrain.Add(s.stateBrain);
                         if (s.flockingBrain != null) scavFlockBrain.Add(s.flockingBrain);
-
-                        Debug.Log("Created scavenger at " + s.position.x + "," + s.position.y);
                     }
                 }
             
@@ -773,47 +849,49 @@ namespace IA_Library_MK2
         {
             if (epochData == null || epochData.Count == 0) return;
 
-            // Use application's executable directory for saves and ToLoad folder at same level.
-            string appBase = AppDomain.CurrentDomain.BaseDirectory ?? Application.persistentDataPath;
-            string savesDir = Path.Combine(appBase, "saves");
-            string toLoadDir = Path.Combine(appBase, "ToLoad");
-
-            // Ensure both folders exist (ToLoad created so user can drop files there; they can also manually place files)
-            Directory.CreateDirectory(savesDir);
-            Directory.CreateDirectory(toLoadDir);
-
-            for (int i = 0; i < epochData.Count; i++)
+            try
             {
-                var nd = epochData[i];
-                if (nd == null) continue;
+                // Use application's executable directory for saves and ToLoad folder at same level.
+                string appBase = AppDomain.CurrentDomain.BaseDirectory;
+                string savesDir = Path.Combine(appBase, "saves");
+                string toLoadDir = Path.Combine(appBase, "ToLoad");
 
-                var data = SaveSystem.FromNeuralData(nd);
-                if (data == null) continue;
+                // Ensure both folders exist (ToLoad created so user can drop files there; they can also manually place files)
+                Directory.CreateDirectory(savesDir);
+                Directory.CreateDirectory(toLoadDir);
 
-                string role = GetRoleName(nd);
-                string fileName = $"brain_{role}_gen{generation}_idx{i}.json";
-                string path = Path.Combine(savesDir, fileName);
-
-                try
+                for (int i = 0; i < epochData.Count; i++)
                 {
+                    var nd = epochData[i];
+                    if (nd == null) continue;
+
+                    var data = SaveSystem.FromNeuralData(nd);
+                    if (data == null) continue;
+
+                    string role = GetRoleName(nd);
+                    string fileName = $"brain_{role}_gen{generation}_idx{i}.json";
+                    string path = Path.Combine(savesDir, fileName);
+
+
                     SaveSystem.SaveBrain(path, data, prettyPrint: true);
-                    Debug.Log($"Saved brain ({role}) generation {generation} -> {path}");
+
                 }
-                catch (Exception ex)
-                {
-                    Debug.LogError($"Failed to save brain ({role}) generation {generation}: {ex.Message}");
-                }
+            }
+            catch (Exception ex)
+            {
+               
             }
         }
 
         public void SaveContigencyData(int generation)
         {
             if (epochData == null || epochData.Count == 0) return;
-            string appBase = AppDomain.CurrentDomain.BaseDirectory ?? Application.persistentDataPath;
-            string contingencyDir = Path.Combine(appBase, "Contigency");
 
             try
             {
+                string appBase = AppDomain.CurrentDomain.BaseDirectory;
+                string contingencyDir = Path.Combine(appBase, "Contigency");
+
                 Directory.CreateDirectory(contingencyDir);
 
                 var existingFiles = Directory.GetFiles(contingencyDir, "*", SearchOption.TopDirectoryOnly);
@@ -825,7 +903,7 @@ namespace IA_Library_MK2
                     }
                     catch (Exception exDel)
                     {
-                        Debug.LogWarning($"Failed to delete old contingency file {f}: {exDel.Message}");
+                       
                     }
                 }
 
@@ -843,20 +921,14 @@ namespace IA_Library_MK2
                     string fileName = $"brain_{role}.json";
                     string path = Path.Combine(contingencyDir, fileName);
 
-                    try
-                    {
-                        SaveSystem.SaveBrain(path, data, prettyPrint: true);
-                        Debug.Log($"[Contigency] Saved brain ({role}) generation {generation} -> {path}");
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.LogError($"[Contigency] Failed to save brain ({role}) generation {generation}: {ex.Message}");
-                    }
+
+                    SaveSystem.SaveBrain(path, data, prettyPrint: true);
+
                 }
             }
             catch (Exception ex)
             {
-                Debug.LogError($"Failed to prepare Contigency folder: {ex.Message}");
+               
             }
         }
 
@@ -881,12 +953,11 @@ namespace IA_Library_MK2
             bool appliedAny = false;
 
             // Read from the App executable folder's ToLoad directory.
-            string appBase = AppDomain.CurrentDomain.BaseDirectory ?? Application.persistentDataPath;
+            string appBase = AppDomain.CurrentDomain.BaseDirectory;
             string toLoadDir = Path.Combine(appBase, "ToLoad");
 
             if (!Directory.Exists(toLoadDir))
             {
-                Debug.LogWarning($"ToLoad folder not found at {toLoadDir}. Create it and drop save JSONs there.");
                 return false;
             }
 
@@ -984,25 +1055,17 @@ namespace IA_Library_MK2
                     targetNd.mutationChance = loadedND.mutationChance;
                     targetNd.mutationRate = loadedND.mutationRate;
                     targetNd.generationCount = loadedND.generationCount;
-                    // leave lastGenome null — saved file doesn't contain a full population; it's a prototype/weights snapshot
                 }
 
                 // Apply weights to each runtime brain instance so agent references remain valid
                 if (targetList != null && flatWeights != null && flatWeights.Length > 0)
                 {
                     for (int i = 0; i < targetList.Count; i++)
-                    {
-                        try
-                        {
-                            targetList[i].SetWeights(flatWeights);
-                            // Optionally restore inputs/outputs arrays if present in file
-                            if (bs.Inputs != null) targetList[i].inputs = (float[])bs.Inputs.Clone();
-                            if (bs.Outputs != null) targetList[i].outputs = (float[])bs.Outputs.Clone();
-                        }
-                        catch (Exception ex)
-                        {
-                            Debug.LogError($"Failed to apply saved weights to {role}[{i}] from {fname}: {ex.Message}");
-                        }
+                    {                        
+                        targetList[i].SetWeights(flatWeights);
+                        // Optionally restore inputs/outputs arrays if present in file
+                        if (bs.Inputs != null) targetList[i].inputs = (float[])bs.Inputs.Clone();
+                        if (bs.Outputs != null) targetList[i].outputs = (float[])bs.Outputs.Clone();                       
                     }
 
                     // Update ECS components for any entities that use these brains
@@ -1013,7 +1076,6 @@ namespace IA_Library_MK2
                         ECSManager.GetComponent<OutputLayerComponent>(e.Key).layer = e.Value.GetOutputLayer();
                     }
 
-                    Debug.Log($"Loaded and applied {role} from {fname}");
                     appliedAny = true;
                 }
                 else
@@ -1021,7 +1083,7 @@ namespace IA_Library_MK2
                     // If file contained only GA params and no explicit weights, log that the params were imported
                     if (targetNd != null)
                     {
-                        Debug.Log($"Imported GA params for {role} from {fname} (no weights present)");
+                        
                         appliedAny = true;
                     }
                 }

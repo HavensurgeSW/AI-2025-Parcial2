@@ -21,10 +21,9 @@ public class Carnivore : AI_Agent
     Vector2 NearestHerbPosition;
     Herbivore NearestHerb;
 
-    // Persistent eating fields
     public bool isEating = false;
     public int eatTurnsRemaining = 0;
-    public int maxEating = 1; // carnivore spends one turn eating a killed herb
+    public int maxEating = 1;
     public int eatenCount = 0;
 
     public Carnivore(Simulation sm, MKGrid grid, NeuralNetwork stateBrain, NeuralNetwork moveBrain, NeuralNetwork eatBrain) : base(sm, grid, stateBrain)
@@ -58,7 +57,6 @@ public class Carnivore : AI_Agent
             onExitParameters: () => new object[] {SM }
         );
 
-        //HACER TRANSICIONES
         fsm.SetTransition(States.MoveToFood, Flags.OnTransitionEat, States.Eating);
         fsm.SetTransition(States.Eating, Flags.OnTransitionMoveToEat, States.MoveToFood);
 
@@ -67,7 +65,6 @@ public class Carnivore : AI_Agent
     }
     public override void Update(float deltaTime)
     {
-        // no longer call ChooseNextState each tick
         fsm.Tick();
     }
     public override void ApplyFitness()
@@ -85,7 +82,6 @@ public class Carnivore : AI_Agent
 
     public override void ChooseNextState(float[] outputs)
     {
-        // kept for compatibility but no longer invoked from Update
         if (outputs == null) return;
         if (outputs.Length >= 1 && outputs[0] > 0.0f)
         {
@@ -97,7 +93,6 @@ public class Carnivore : AI_Agent
         }
     }
 
-    // New: called by states when conditions occur (reached target, finished eating, etc.)
     public override void AskForTransition()
     {
         if (stateBrain == null || stateBrain.outputs == null) return;
@@ -130,16 +125,20 @@ public class Carnivore : AI_Agent
 
     public override void Reset()
     {       
-        stateBrain.ResetFitness();
-        moveBrain.ResetFitness();
-        eatBrain.ResetFitness();
+        stateBrain?.ResetFitness();
+        moveBrain?.ResetFitness();
+        eatBrain?.ResetFitness();
 
         hasEaten = false;
-
-        // reset persistent eating fields
+        eaten = false;
         isEating = false;
+        canRepoduce = false;
+
         eatTurnsRemaining = 0;
         eatenCount = 0;
+
+        NearestHerbPosition = new MKUtil.Vector2(0, 0);
+        NearestHerb = null;
 
         fsm.ForcedState(States.MoveToFood);
     }
@@ -424,8 +423,7 @@ public class CarnEatState : State
                         carn.isEating = false;
                         carn.eatenCount++;
                         carn.hasEaten = true;
-                        // finished eating immediately -> ask for transition
-                        // ensure carcass remains available to scavengers
+
                         if (herbAtPos != null)
                             herbAtPos.canBeEatenByScav = true;
                         askForTransition?.Invoke();
