@@ -46,7 +46,7 @@ namespace IA_Library_MK2.Entities
                 {
                     return new object[]
                     {
-                        // use flocking outputs as the behaviour inputs (left/right + flocking vectors)
+                        // use flocking outputs as the behaviour inputs (left/right + multipliers)
                         flockingBrain.outputs, worldPos, nearFoodPos, minEatRadius, hasEaten, nearHerbivore,
                         setDir, currentFood, setEatingCounter = b => currentFood = b, dir, rotation, speed,
                         radius, nearBoids, deltaTime, this
@@ -219,7 +219,7 @@ public class ScavMoveToEatState : State
 
     public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
     {
-        // now 'brain' will be the flocking brain (produces left/right + flocking vectors)
+        // now 'brain' will be the flocking brain (produces left/right + flocking multipliers)
         brain = parameters[0] as NeuralNetwork;
         position = (MKUtil.Vector2f)(parameters[1]);
         MinEatRadius = (float)(parameters[2]);
@@ -233,7 +233,7 @@ public class ScavMoveToEatState : State
     {
         BehavioursActions behaviour = new BehavioursActions();
 
-        // first parameter is now flockingBrain.outputs (left/right + flocking vectors)
+        // first parameter is now flockingBrain.outputs (turning + multipliers)
         float[] outputs = parameters[0] as float[];
         position = (MKUtil.Vector2f)(parameters[1]);
         MKUtil.Vector2 nearFoodPos = (MKUtil.Vector2)parameters[2];
@@ -323,9 +323,14 @@ public class ScavMoveToEatState : State
             }
             // -------------------------------------------------------------------------------
 
-            // use flocking brain outputs[0..1] for turning
-            float leftValue = outputs[0];
-            float rightValue = outputs[1];
+            // turning portion uses outputs[0..1] as before
+            float leftValue = 0f;
+            float rightValue = 0f;
+            if (outputs != null && outputs.Length >= 2)
+            {
+                leftValue = outputs[0];
+                rightValue = outputs[1];
+            }
 
             float netRotationValue = leftValue - rightValue;
             float turnAngle = netRotationValue * MathF.PI / 180;
@@ -349,73 +354,100 @@ public class ScavMoveToEatState : State
             if (flockingBrain == null || flockingBrain.outputs == null)
                 return;
 
-            // ensure outputs length (we expect 8: 2 for turning + 6 for flocking vectors)
-            if (flockingBrain.outputs.Length < 8)
+            // Expect at least 6 outputs: [turnLeft, turnRight, alignMul, cohesionMul, separationMul, directionMul]
+            if (flockingBrain.outputs.Length < 6)
                 return;
 
-            // flocking vectors now start at index 2
-            Aligment = new Vector2f(flockingBrain.outputs[2], flockingBrain.outputs[3]);
-            if (Aligment != Vector2f.Zero) Aligment = Vector2f.Normalize(Aligment);
-
-            Cohesion = new Vector2f(flockingBrain.outputs[4], flockingBrain.outputs[5]);
-            if (Cohesion != Vector2f.Zero) Cohesion = Vector2f.Normalize(Cohesion);
-
-            Separation = new Vector2f(flockingBrain.outputs[6], flockingBrain.outputs[7]);
-            if (Separation != Vector2f.Zero) Separation = Vector2f.Normalize(Separation);
-
-            float aligmentWeight = 2;
-            float cohesionWeight = 2;
-            float separationWeight = 2;
-            Vector2f flockingInfluence = Aligment * aligmentWeight + Cohesion * cohesionWeight +
-                                       Separation * separationWeight + dir;
-
-            Vector2f finalDirection = Vector2f.Normalize(flockingInfluence);
-            onMove.Invoke(finalDirection);
-            position += finalDirection * speed * deltaTime;
-
-            // approximate comparison threshold
-            const float eps = 0.05f;
-
-            // guard the neighbor list
+            // Compute the canonical flocking vectors from neighbors
             if (nearScavengers == null || nearScavengers.Count == 0)
             {
-                // no neighbors -> small penalty to flocking multiplier (optional)
                 flockingBrain.fitnessMultiplier -= 0.02f;
                 return;
             }
 
-            // Alignment
+            // compute base vectors using existing helpers
+            Vector2f alignmentCalc, cohesionCalc, separationCalc;
             try
             {
-                Vector2f alignmentCalc = AlignmentCalc(nearScavengers);
-                if (Vector2f.Distance(alignmentCalc, Aligment) > eps)
-                    flockingBrain.fitnessMultiplier -= 0.05f;
-                else
-                    flockingBrain.fitnessReward += 1;
+                alignmentCalc = AlignmentCalc(nearScavengers);
             }
-            catch { flockingBrain.fitnessMultiplier -= 0.05f; }
+            catch { alignmentCalc = Vector2f.Zero; }
 
-            // Cohesion
             try
             {
-                Vector2f cohesionCalc = CohesionCalc(nearScavengers);
-                if (Vector2f.Distance(cohesionCalc, Cohesion) > eps)
-                    flockingBrain.fitnessMultiplier -= 0.05f;
-                else
-                    flockingBrain.fitnessReward += 1;
+                cohesionCalc = CohesionCalc(nearScavengers);
             }
-            catch { flockingBrain.fitnessMultiplier -= 0.05f; }
+            catch { cohesionCalc = Vector2f.Zero; }
 
-            // Separation
             try
             {
-                Vector2f separationCalc = SeparationCalc(nearScavengers);
-                if (Vector2f.Distance(separationCalc, Separation) > eps)
-                    flockingBrain.fitnessMultiplier -= 0.05f;
-                else
-                    flockingBrain.fitnessReward += 1;
+                separationCalc = SeparationCalc(nearScavengers);
             }
-            catch { flockingBrain.fitnessMultiplier -= 0.05f; }
+            catch { separationCalc = Vector2f.Zero; }
+
+            // ensure non-zero
+            if (alignmentCalc != Vector2f.Zero) alignmentCalc = Vector2f.Normalize(alignmentCalc);
+            if (cohesionCalc != Vector2f.Zero) cohesionCalc = Vector2f.Normalize(cohesionCalc);
+            if (separationCalc != Vector2f.Zero) separationCalc = Vector2f.Normalize(separationCalc);
+            Vector2f forward = dir;
+            if (forward != Vector2f.Zero) forward = Vector2f.Normalize(forward);
+
+            // Read multipliers from outputs (clamped to reasonable ranges)
+            float alignMul = Math.Clamp(flockingBrain.outputs[2], -5f, 5f);
+            float cohesionMul = Math.Clamp(flockingBrain.outputs[3], -5f, 5f);
+            float separationMul = Math.Clamp(flockingBrain.outputs[4], -5f, 5f);
+            float directionMul = Math.Clamp(flockingBrain.outputs[5], -5f, 5f);
+
+            // Compose final flocking influence using multipliers as required by spec
+            Vector2f flockingInfluence = Vector2f.Zero;
+            flockingInfluence += alignmentCalc * alignMul;
+            flockingInfluence += cohesionCalc * cohesionMul;
+            flockingInfluence += separationCalc * separationMul;
+            flockingInfluence += forward * directionMul;
+
+            // If the composed vector is zero, fallback to forward to avoid NaNs
+            Vector2f finalDirection = flockingInfluence;
+            if (finalDirection == Vector2f.Zero)
+                finalDirection = forward != Vector2f.Zero ? forward : new Vector2f(1, 0);
+            else
+                finalDirection = Vector2f.Normalize(finalDirection);
+
+            onMove.Invoke(finalDirection);
+            position += finalDirection * speed * deltaTime;
+
+            // Evaluate flockingBrain output usefulness by alignment with canonical vectors
+            const float eps = 0.1f;
+
+            try
+            {
+                // Alignment alignment
+                if (alignmentCalc != Vector2f.Zero)
+                {
+                    float alignScore = finalDirection.x * alignmentCalc.x + finalDirection.y * alignmentCalc.y;
+                    if (alignScore > 0.5f) flockingBrain.fitnessReward += 1.5f;
+                    else flockingBrain.fitnessMultiplier -= 0.02f;
+                }
+
+                // Cohesion alignment
+                if (cohesionCalc != Vector2f.Zero)
+                {
+                    float cohesionScore = finalDirection.x * cohesionCalc.x + finalDirection.y * cohesionCalc.y;
+                    if (cohesionScore > 0.5f) flockingBrain.fitnessReward += 1.0f;
+                    else flockingBrain.fitnessMultiplier -= 0.02f;
+                }
+
+                // Separation alignment (we expect finalDirection to have some component opposite to neighbors if separation is strong)
+                if (separationCalc != Vector2f.Zero)
+                {
+                    float separationScore = finalDirection.x * separationCalc.x + finalDirection.y * separationCalc.y;
+                    if (separationScore > 0.3f) flockingBrain.fitnessReward += 0.8f;
+                    else flockingBrain.fitnessMultiplier -= 0.02f;
+                }
+            }
+            catch
+            {
+                flockingBrain.fitnessMultiplier -= 0.05f;
+            }
         });
 
         return behaviour;

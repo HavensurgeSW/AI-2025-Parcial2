@@ -250,6 +250,23 @@ public class CarnMoveState : State
 
         behaviour.AddMultitreadableBehaviours(0, () =>
         {
+            // Initial contact: if carnivore starts the tick on the same cell as a herbivore, apply damage immediately.
+            // This makes "starting a turn on the same cell" cause damage per spec.
+            if (herb != null && position.x == nearHerbPos.x && position.y == nearHerbPos.y)
+            {
+                bool died = herb.ReceiveDamage();
+                brain.fitnessReward += 10f;
+
+                // If the herb died and is available to be eaten, request transition to eating.
+                if (died && herb.CanBeEaten())
+                {
+                    askForTransition?.Invoke();
+                }
+
+                // After applying contact damage we skip movement for this tick.
+                return;
+            }
+
             int movementPerTurn = 0;
             if (outputs[0] > positiveHalf) movementPerTurn = 2;
             else if (outputs[0] > 0) movementPerTurn = 1;
@@ -371,6 +388,9 @@ public class CarnEatState : State
                     carn.isEating = false;
                     carn.eatenCount++;
                     carn.hasEaten = true;
+                    // ensure carcass remains available to scavengers after carnivore finishes
+                    if (herbAtPos != null)
+                        herbAtPos.canBeEatenByScav = true;
                     // finished eating -> ask whether to transition
                     askForTransition?.Invoke();
                 }
@@ -387,7 +407,7 @@ public class CarnEatState : State
                     {
                         // claim it so other carnivores won't try to eat the same herb
                         herbAtPos.canBeEatenByCarn = false;
-                        herbAtPos.canBeEatenByScav = true;
+                        // do not remove scavenger visibility here — carcass should remain visible to scavengers
                         claimed = true;
                     }
                 }
@@ -405,6 +425,9 @@ public class CarnEatState : State
                         carn.eatenCount++;
                         carn.hasEaten = true;
                         // finished eating immediately -> ask for transition
+                        // ensure carcass remains available to scavengers
+                        if (herbAtPos != null)
+                            herbAtPos.canBeEatenByScav = true;
                         askForTransition?.Invoke();
                     }
                 }

@@ -68,7 +68,7 @@ public class GameManager : MonoBehaviour
         carnEatBrain = new BrainModel(5, new int[] { 2 }, 2, carnBias, carnP);
 
         scavStateBrain = new BrainModel(4, new int[] { }, 2, 0f, 1.0f);
-        scavFlockBrain = new BrainModel(8, new int[] { 8, 8 }, 8, 0.01f, 0.0f);
+        scavFlockBrain = new BrainModel(8, new int[] { 8, 8 }, 6, 0.01f, 0.0f);
 
         List<BrainModel> herbData = new List<BrainModel>();
         herbData.Add(herbStateBrain);

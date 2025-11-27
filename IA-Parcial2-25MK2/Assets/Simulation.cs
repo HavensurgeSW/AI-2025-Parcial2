@@ -245,7 +245,7 @@ namespace IA_Library_MK2
                 current.ApplyFitness();
 
                
-                if (current.lives > 0 && current.hasEaten)
+                if (current.lives > 0 || current.hasEaten)
                 {
                     count++;
                 }
@@ -262,8 +262,6 @@ namespace IA_Library_MK2
             bool isGenerationDead = (count <= 1);
             averageHerbFitness = count < 1 ? 0f : totalFitness / herbivores.Count;
 
-            // Epoch only the movement brains (we're training moveFoodBrain only)
-            // Do not epoch herbStateBrain if you don't want it in the GA population.
             EpochSingle(herbStateBrain, isGenerationDead, herbStateBrainData);
             EpochSingle(herbMoveBrain, isGenerationDead, herbMoveBrainData);
             EpochSingle(herbEatBrain, isGenerationDead, herbEatBrainData);
