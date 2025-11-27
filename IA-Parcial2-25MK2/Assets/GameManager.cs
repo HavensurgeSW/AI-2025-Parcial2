@@ -2,11 +2,10 @@ using IA_Library_MK2;
 using IA_Library_MK2.Entities;
 using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
-using MKUtil;
 using System.Collections.Generic;
-using TMPro;
+
 using UnityEngine;
-using UnityEngine.InputSystem;
+
 
 public class GameManager : MonoBehaviour
 {
