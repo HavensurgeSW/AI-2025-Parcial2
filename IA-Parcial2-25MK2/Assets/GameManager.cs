@@ -174,3 +174,10 @@ public class GameManager : MonoBehaviour
         simulation.LoadSimulationData(simulation.currentGeneration);
     }
 }
+
+
+
+//Fitness NUNCA tiene que ser negativo. Poner guardias para llevarlo a 0
+//Checkear que el RouletteSelection de hecho funcione bien (los fitness 0 tiene 0% de chance de ser seleccionados)
+//Checkear que los elites sean bien seleccionados
+//Checkear que el fitness de los agentes que comieron sea efectivamente el mas alto de la generacion
