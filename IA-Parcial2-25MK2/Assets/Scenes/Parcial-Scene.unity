@@ -1077,7 +1077,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.024, y: 0.66252345}
   m_AnchorMax: {x: 0.20219551, y: 0.7326076}
-  m_AnchoredPosition: {x: -67, y: 4.800003}
+  m_AnchoredPosition: {x: -67, y: 4.799988}
   m_SizeDelta: {x: -130, y: -9}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1945036987
@@ -1210,7 +1210,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   gridSize: {x: 50, y: 50}
   cellSize: 1
-  maxTurnsPerGen: 100
+  maxTurnsPerGen: 200
   cube: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
   sphere: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
   herbMaterial: {fileID: 2100000, guid: a6f41cb51564ef94587f79223787f172, type: 2}
