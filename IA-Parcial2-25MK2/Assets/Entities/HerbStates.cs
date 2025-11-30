@@ -75,17 +75,15 @@ namespace IA_Library_MK2.Entities
 
                 for (int i = 0; i < movementPerTurn; i++)
                 {
-                    // compute clamped newPos first
+
                     Vector2 newPos = new Vector2(position.x + dir.x, position.y + dir.y);
                     newPos.x = MKMath.Clamp(newPos.x, minX, maxX);
                     newPos.y = MKMath.Clamp(newPos.y, minY, maxY);
 
-                    // move
                     onMove?.Invoke(dir);
-                    // advance "position" variable so next step uses new base
+
                     position = newPos;
 
-                    // edge penalty only if we attempted to move outside
                     if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
                         (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
                     {

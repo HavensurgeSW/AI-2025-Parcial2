@@ -227,7 +227,6 @@ namespace IA_Library_MK2.Entities
             hasEaten = state;
         }
 
-        // Returns true if this damage killed the herbivore
         public bool ReceiveDamage()
         {
             lives--;

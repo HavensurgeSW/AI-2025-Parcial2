@@ -249,20 +249,16 @@ public class CarnMoveState : State
 
         behaviour.AddMultitreadableBehaviours(0, () =>
         {
-            // Initial contact: if carnivore starts the tick on the same cell as a herbivore, apply damage immediately.
-            // This makes "starting a turn on the same cell" cause damage per spec.
+
             if (herb != null && position.x == nearHerbPos.x && position.y == nearHerbPos.y)
             {
                 bool died = herb.ReceiveDamage();
                 brain.fitnessReward += 10f;
 
-                // If the herb died and is available to be eaten, request transition to eating.
                 if (died && herb.CanBeEaten())
                 {
                     askForTransition?.Invoke();
                 }
-
-                // After applying contact damage we skip movement for this tick.
                 return;
             }
 
@@ -295,6 +291,7 @@ public class CarnMoveState : State
                 newPos.x = MKMath.Clamp(newPos.x, minX, maxX);
                 newPos.y = MKMath.Clamp(newPos.y, minY, maxY);
 
+                onMove?.Invoke(dir);
 
                 if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
                     (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
@@ -304,11 +301,11 @@ public class CarnMoveState : State
                 }
 
                 float distanceFromHerb = MKMath.GetLinearDistanceFrom(newPos, nearHerbPos);
+                float delta = previousDistance - distanceFromHerb;
 
                 if (previousDistance == float.PositiveInfinity)
                     previousDistance = MKMath.GetLinearDistanceFrom(position, nearHerbPos);
 
-                float delta = previousDistance - distanceFromHerb;
 
                 brain.fitnessReward += delta * 5f;
 
@@ -320,23 +317,22 @@ public class CarnMoveState : State
                 if (remainingDx > 0 && dir.x == 0) brain.fitnessReward -= 0.5f;
                 if (remainingDy > 0 && dir.y == 0) brain.fitnessReward -= 0.3f;
 
-                if (newPos.x == nearHerbPos.x && newPos.y == nearHerbPos.y)
-                {
-                    bool died = herb.ReceiveDamage();
-                    brain.fitnessReward += 10f;
+                //if (newPos.x == nearHerbPos.x && newPos.y == nearHerbPos.y)
+                //{
+                //    bool died = herb.ReceiveDamage();
+                //    brain.fitnessReward += 10f;
 
-                    if (herb != null && herb.CanBeEaten())
-                    {
-                        askForTransition?.Invoke();
-                    }
-                    break;
-                }
+                //    if (herb != null && herb.CanBeEaten())
+                //    {
+                //        askForTransition?.Invoke();
+                //    }
+                //    break;
+                //}
                 previousDistance = distanceFromHerb;
 
-                onMove?.Invoke(dir);
             }
 
-            brain.fitnessReward -= 0.25f;
+        
         });
         return behaviour;
     }
