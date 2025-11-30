@@ -34,7 +34,7 @@ namespace IA_Library_MK2.Entities
 
         protected FSM<States, Flags> fsm;
 
-        protected Simulation SM;
+        public Simulation SM;
 
         public MKGrid grid;
         public Vector2 position;

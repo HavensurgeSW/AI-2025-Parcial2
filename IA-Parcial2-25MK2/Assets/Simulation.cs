@@ -15,7 +15,7 @@ namespace IA_Library_MK2
     public class Simulation
     {
         public MKGrid grid;
-        GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
+        GeneticAlgorithm GenAl =  new GeneticAlgorithm(2, 0.1f, 0.5f);
         int maxHerbivores = 40;
         int maxCarnCount = 10;
         int maxScavengers = 10;
@@ -233,35 +233,38 @@ namespace IA_Library_MK2
             int count = 0;
             float totalFitness = 0f;
 
-            float theOneThatAte = 0;
-
             foreach (Herbivore current in herbivores)
             {
                 current.ApplyFitness();
-               
-                if ( current.hasEaten)//current.lives > 0 ||
+
+                if (current.hasEaten || current.lives > 0)
                 {
                     count++;
-                    if (current.hasEaten)theOneThatAte = current.moveFoodBrain.fitness;
-                    UnityEngine.Debug.Log("Herbivore survived or ate. Fitness: " + theOneThatAte);
+                    totalFitness += current.moveFoodBrain.fitness;
                 }
                 else
                 {
-                    UnityEngine.Debug.Log("Idiot fitness: "+ current.moveFoodBrain.fitness);
-                    current.moveFoodBrain.ResetFitness();
-                    current.eatBrain.ResetFitness();
-                    current.moveToEscapeBrain.ResetFitness();
-                    current.stateBrain.ResetFitness();
+                    // Hard zero all four brains so they cannot be selected.
+                    current.moveFoodBrain.fitness = 0f;
+                    current.eatBrain.fitness = 0f;
+                    current.moveToEscapeBrain.fitness = 0f;
+                    current.stateBrain.fitness = 0f;
 
+                    current.moveFoodBrain.fitnessReward = 0f;
+                    current.eatBrain.fitnessReward = 0f;
+                    current.moveToEscapeBrain.fitnessReward = 0f;
+                    current.stateBrain.fitnessReward = 0f;
+
+                    UnityEngine.Debug.Log("Idiot fitness: " + current.moveFoodBrain.fitness);
                 }
-                totalFitness += current.moveFoodBrain.fitness;                
-            }   
+            }
 
             survivingHerbs = count;
             UnityEngine.Debug.Log(survivingHerbs);
 
             bool isGenerationDead = (count <= 1);
-            averageHerbFitness = count < 1 ? 0f : totalFitness / herbivores.Count;
+            // Average among eaters only (if you need global average keep herbivores.Count).
+            averageHerbFitness = count < 1 ? 0f : totalFitness / count;
 
             EpochSingle(herbStateBrain, isGenerationDead, herbStateBrainData);
             EpochSingle(herbMoveBrain, isGenerationDead, herbMoveBrainData);
@@ -352,50 +355,72 @@ namespace IA_Library_MK2
         void EpochSingle(List<NeuralNetwork> brains, bool exctinct, NeuralData brainData) {
             if (brains == null || brains.Count == 0) return;
 
-            if (exctinct)
+            // Filter only parents with fitness > 0
+            var activeBrains = brains.Where(b => b.fitness > 0f).ToList();
+
+            // If extinction OR no active parents, use extinction path
+            if (exctinct || activeBrains.Count == 0)
             {
-                    Genome[] prevGenomes = GeneticAlgorithm.GetGenomes(brains);
-                    if (brainData != null) brainData.lastGenome = prevGenomes;
+                Genome[] prevGenomes = GeneticAlgorithm.GetGenomes(brains);
+                if (brainData != null) brainData.lastGenome = prevGenomes;
 
-                    int elite = brainData != null ? brainData.eliteCount : 6;
-                    double increasedMutationChance = brainData != null
-                        ? Math.Min(1.0, brainData.mutationChance * 2.0 + 0.1)
-                        : 0.25;
-                    double increasedMutationRate = brainData != null
-                        ? Math.Min(1.0, brainData.mutationRate * 2.0 + 0.1)
-                        : 0.6;
+                int elite = brainData != null ? brainData.eliteCount : 6;
+                double increasedMutationChance = brainData != null
+                    ? Math.Min(1.0, brainData.mutationChance * 2.0 + 0.1)
+                    : 0.25;
+                double increasedMutationRate = brainData != null
+                    ? Math.Min(1.0, brainData.mutationRate * 2.0 + 0.1)
+                    : 0.6;
 
-                    GeneticAlgorithm ga = new GeneticAlgorithm(elite, (float)increasedMutationChance, (float)increasedMutationRate);
+                GeneticAlgorithm ga = new GeneticAlgorithm(elite, (float)increasedMutationChance, (float)increasedMutationRate);
+                Genome[] newGenomes = ga.Epoch(prevGenomes);
+                if (brainData != null) brainData.lastGenome = newGenomes;
 
-                    Genome[] newGenomes = ga.Epoch(prevGenomes);
-                    if (brainData != null) brainData.lastGenome = newGenomes;
-
-                    for (int i = 0; i < brains.Count && i < newGenomes.Length; i++)
-                    {
-                        brains[i].SetWeights(newGenomes[i].genome);
-                        if (i < herbivores.Count)
-                            herbivores[i].SetBrain(newGenomes[i], brains[i]);
-                    }
-                
+                for (int i = 0; i < brains.Count && i < newGenomes.Length; i++)
+                {
+                    brains[i].SetWeights(newGenomes[i].genome);
+                    if (i < herbivores.Count)
+                        herbivores[i].SetBrain(newGenomes[i], brains[i]);
+                }
             }
             else
             {
- 
+                // GA only on active parents
                 GeneticAlgorithm ga = (brainData != null)
                     ? new GeneticAlgorithm(brainData.eliteCount, brainData.mutationChance, brainData.mutationRate)
                     : GenAl;
 
-                Genome[] newGenomes = ga.Epoch(GeneticAlgorithm.GetGenomes(brains));
+                Genome[] newGenomes = ga.Epoch(GeneticAlgorithm.GetGenomes(activeBrains));
                 if (brainData != null) brainData.lastGenome = newGenomes;
 
+                // Apply new genomes to active brains
+                for (int i = 0; i < activeBrains.Count && i < newGenomes.Length; i++)
+                {
+                    activeBrains[i].SetWeights(newGenomes[i].genome);
+                    // Find herbivore index to call SetBrain properly (parallel lists share ordering).
+                    int idx = brains.IndexOf(activeBrains[i]);
+                    if (idx >= 0 && idx < herbivores.Count)
+                        herbivores[idx].SetBrain(newGenomes[i], activeBrains[i]);
+                }
+
+                // Optionally reinitialize inactive brains to fresh random genes (so failures don't stagnate).
+                // Comment out if you prefer to keep them unchanged.
+                int genesCount = activeBrains[0].GetWeights().Length;
+                Genome[] fresh = ga.GetRandomGenomes(brains.Count - activeBrains.Count, genesCount);
+                int freshCursor = 0;
                 for (int i = 0; i < brains.Count; i++)
                 {
-                    brains[i].SetWeights(newGenomes[i].genome);
-                    herbivores[i].SetBrain(newGenomes[i], brains[i]);
+                    if (brains[i].fitness <= 0f && freshCursor < fresh.Length)
+                    {
+                        brains[i].SetWeights(fresh[freshCursor].genome);
+                        if (i < herbivores.Count)
+                            herbivores[i].SetBrain(fresh[freshCursor], brains[i]);
+                        freshCursor++;
+                    }
                 }
             }
 
-            // update ECS components for any entities using these brains
+            // Update ECS components
             foreach (KeyValuePair<uint, NeuralNetwork> e in entities)
             {
                 ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();

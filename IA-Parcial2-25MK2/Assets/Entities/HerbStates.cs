@@ -42,20 +42,19 @@ namespace IA_Library_MK2.Entities
             BehavioursActions behaviour = new BehavioursActions();
             behaviour.AddMultitreadableBehaviours(0, () =>
             {
-                brain.fitnessMultiplier = 1.0f;
+                // optional: thresholds per tick based on network scale
+                positiveHalf = 0.5f;
+                negativeHalf = -0.5f;
+
+                // Ensure previousDistance is a sane value before comparisons
+                if (previousDistance == float.PositiveInfinity)
+                    previousDistance = MKMath.GetLinearDistanceFrom(position, nearFoodPos);
 
                 int movementPerTurn = 0;
                 if (outputs[0] > positiveHalf) movementPerTurn = 3;
                 else if (outputs[0] > 0) movementPerTurn = 2;
                 else if (outputs[0] > negativeHalf) movementPerTurn = 1;
                 else movementPerTurn = 0;
-
-                // reward por moverse despues de comer
-                if (herb != null && herb.hasEaten && movementPerTurn > 0 && !herb.movedAfterEatingRewarded)
-                {
-                    brain.fitnessReward += 15f;                    
-                    herb.movedAfterEatingRewarded = true;
-                }
 
                 float aux = -1;
                 int auxResult = 0;
@@ -70,22 +69,23 @@ namespace IA_Library_MK2.Entities
 
                 Vector2 dir = moveUtil.GetDirOnOutput(auxResult);
 
-                int minX = 0;
-                int minY = 0;
+                int minX = 0, minY = 0;
                 int maxX = Math.Max(0, mapSize.x - 1);
                 int maxY = Math.Max(0, mapSize.y - 1);
 
-                int bandMinY = (int)(mapSize.y / 4f);
-                int bandMaxY = (int)((mapSize.y * 3f) / 4f);
-
                 for (int i = 0; i < movementPerTurn; i++)
                 {
+                    // compute clamped newPos first
                     Vector2 newPos = new Vector2(position.x + dir.x, position.y + dir.y);
                     newPos.x = MKMath.Clamp(newPos.x, minX, maxX);
-                    newPos.y = MKMath.Clamp(newPos.y, minY, maxY);                   
+                    newPos.y = MKMath.Clamp(newPos.y, minY, maxY);
 
+                    // move
                     onMove?.Invoke(dir);
+                    // advance "position" variable so next step uses new base
+                    position = newPos;
 
+                    // edge penalty only if we attempted to move outside
                     if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
                         (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
                     {
@@ -93,51 +93,29 @@ namespace IA_Library_MK2.Entities
                         break;
                     }
 
-                    // bonus si se quedan en el centro
-                    if (newPos.y >= bandMinY && newPos.y <= bandMaxY)
-                    {
-                        //brain.fitnessReward += 1.0f;
-                    }
-                    // penalty si se van al cuarto superior
-                    else if (newPos.y > bandMaxY)
-                    {
-                        //brain.fitnessReward -= 10.5f;
-                    }
-
-
+                    // distance evaluation with correct sign
                     float distanceFromPlant = MKMath.GetLinearDistanceFrom(newPos, nearFoodPos);
-                    if (previousDistance == float.PositiveInfinity)
-                        previousDistance = MKMath.GetLinearDistanceFrom(position, nearFoodPos);
-
-
                     float delta = previousDistance - distanceFromPlant;
-                    if (delta != 0) { 
-                        if (distanceFromPlant < previousDistance)
-                        {
-                            brain.fitnessMultiplier -= 0.7f;
-                            if (brain.fitnessMultiplier < 0) brain.fitnessMultiplier = 0.1f;
-                        }
-                        else {
-                            brain.fitnessReward += 1.0f;                                  
-                            brain.fitnessMultiplier += 0.4f;
-                        }
+
+                    if (delta > 0f)
+                    {
+                        brain.fitnessReward += 10.0f;
+                        brain.fitnessMultiplier += 0.1f;
                     }
-                    if (delta == 0) {
-                        //askForTransition?.Invoke();     
-                        brain.fitnessReward += 50;
+                    else if (delta < 0f)
+                    {
+                        brain.fitnessMultiplier -= 0.05f;
+                        if (brain.fitnessMultiplier < 0f) brain.fitnessMultiplier = 0f;
                     }
+
+                    previousDistance = distanceFromPlant;
 
                     if (newPos.x == nearFoodPos.x && newPos.y == nearFoodPos.y)
                     {
-                        //brain.fitnessReward += 25f;
-                                               
                         askForTransition?.Invoke();
-
                         break;
                     }
-                    //position = newPos;
                 }
-                //brain.fitnessReward -= 0.25f;
             });
             return behaviour;
         }
@@ -270,6 +248,10 @@ namespace IA_Library_MK2.Entities
             BehavioursActions behaviour = new BehavioursActions();
             behaviour.AddMultitreadableBehaviours(0, () =>
             {
+                // initialize once
+                if (previousDistance == float.PositiveInfinity)
+                    previousDistance = MKMath.GetLinearDistanceFrom(position, nearEnemyPos);
+
                 int movementPerTurn = 0;
                 if (outputs[0] > positiveHalf) movementPerTurn = 3;
                 else if (outputs[0] > 0) movementPerTurn = 2;
@@ -297,13 +279,11 @@ namespace IA_Library_MK2.Entities
                 {
                     brain.fitnessReward += 20;
                     brain.fitnessMultiplier += 0.10f;
-
-                    // if moving away successfully, ask agent if it wants to transition back to another state
                     askForTransition?.Invoke();
                 }
                 else
                 {
-                    brain.fitnessMultiplier -= 0.05f;
+                    brain.fitnessMultiplier -= 0.15f;
                 }
                 previousDistance = distance;
             });
