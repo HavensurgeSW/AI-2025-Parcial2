@@ -252,9 +252,7 @@ namespace IA_Library_MK2
                     current.moveFoodBrain.fitnessReward = 0f;
                     current.eatBrain.fitnessReward = 0f;
                     current.moveToEscapeBrain.fitnessReward = 0f;
-                    current.stateBrain.fitnessReward = 0f;
-
-                    UnityEngine.Debug.Log("Idiot fitness: " + current.moveFoodBrain.fitness);
+                    current.stateBrain.fitnessReward = 0f;                   
                 }
             }
 

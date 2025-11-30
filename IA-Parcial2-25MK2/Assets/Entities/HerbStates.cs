@@ -179,7 +179,6 @@ namespace IA_Library_MK2.Entities
                             herb.movedAfterEatingRewarded = false;
                             brain.fitnessReward += 30;
 
-                            // finished eating -> let the agent ask for a transition
                             askForTransition?.Invoke();
                             herb.eatingCounter = 0;
                         }

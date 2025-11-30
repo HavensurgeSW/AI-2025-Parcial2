@@ -18,6 +18,7 @@ public class GameManager : MonoBehaviour
 
     [SerializeField] Mesh cube;
     [SerializeField] Mesh sphere;
+    [SerializeField] Mesh capsule;
     [SerializeField] Material herbMaterial;
     [SerializeField] Material happyHerbMaterial;
     [SerializeField] Material carcassMaterial;
@@ -134,7 +135,8 @@ public class GameManager : MonoBehaviour
 
         foreach (Carnivore agent in simulation.carnivores)
         {
-            DrawSquare(new Vector3(agent.position.x, agent.position.y, 0), carnMaterial, 1);
+            DrawCapsule(new Vector3(agent.position.x, agent.position.y, 0), carnMaterial,
+                new Vector3(1f, 0.5f, 1f));
         }
 
         foreach (Scavenger agent in simulation.scavengers)
@@ -156,6 +158,13 @@ public class GameManager : MonoBehaviour
         material.SetPass(0);
         Matrix4x4 matrix = Matrix4x4.TRS(position, Quaternion.identity, new Vector3(radius, radius, radius));
         Graphics.DrawMeshNow(sphere, matrix);
+    }
+
+    private void DrawCapsule(Vector3 position, Material material, Vector3 scale)
+    {
+        material.SetPass(0);
+        Matrix4x4 matrix = Matrix4x4.TRS(position, Quaternion.identity, scale);
+        Graphics.DrawMeshNow(capsule, matrix);
     }
 
 

@@ -34,12 +34,14 @@ namespace IA_Library_MK2.NN
             fitness = 1;
         }
     }
+
     public class GeneticAlgorithm
     {
         List<Genome> population = new List<Genome>();
         List<Genome> newPopulation = new List<Genome>();
 
-        float totalFitness;
+        // Sum of non-negative fitness (used by roulette)
+        float totalPositiveFitness;
 
         int eliteCount = 0;
         float mutationChance = 0.0f;
@@ -66,7 +68,6 @@ namespace IA_Library_MK2.NN
             return genomes;
         }
 
-
         public static Genome[] GetGenomes(List<NeuralNetwork> brains)
         {
             List<Genome> genomes = new List<Genome>();
@@ -82,41 +83,57 @@ namespace IA_Library_MK2.NN
 
         public Genome[] Epoch(Genome[] oldGenomes)
         {
-            totalFitness = 0;
-
             population.Clear();
             newPopulation.Clear();
 
             population.AddRange(oldGenomes);
+            // Sort descending by fitness (best first)
             population.Sort(HandleComparison);
 
-            foreach (Genome g in population)
-            {
-                totalFitness += g.fitness;
-            }
+            // Accumulate only non-negative fitness for selection
+            totalPositiveFitness = 0f;
+            for (int i = 0; i < population.Count; i++)
+                totalPositiveFitness += Math.Max(0f, population[i].fitness);
+
             SelectElite();
 
             while (newPopulation.Count < population.Count)
             {
-                Crossover();
+                // If only one slot remains, produce a single child
+                int remaining = population.Count - newPopulation.Count;
+                if (remaining == 1)
+                {
+                    Genome mom = RouletteSelection();
+                    Genome dad = RouletteSelectionDistinct(mom);
+                    Genome child1, child2;
+                    Crossover(mom, dad, out child1, out child2);
+                    newPopulation.Add(child1);
+                }
+                else
+                {
+                    Crossover();
+                }
             }
 
             return newPopulation.ToArray();
         }
-        
 
         void SelectElite()
         {
-            for (int i = 0; i < eliteCount && newPopulation.Count < population.Count; i++)
+            int elites = Math.Max(0, Math.Min(eliteCount, population.Count));
+            for (int i = 0; i < elites && newPopulation.Count < population.Count; i++)
             {
-                newPopulation.Add(population[i]);
+                // copy elite genome to avoid unintended aliasing
+                var elite = population[i];
+                var copy = new Genome((float[])elite.genome.Clone()) { fitness = elite.fitness };
+                newPopulation.Add(copy);
             }
         }
 
         void Crossover()
         {
             Genome mom = RouletteSelection();
-            Genome dad = RouletteSelection();
+            Genome dad = RouletteSelectionDistinct(mom);
 
             Genome child1;
             Genome child2;
@@ -124,7 +141,22 @@ namespace IA_Library_MK2.NN
             Crossover(mom, dad, out child1, out child2);
 
             newPopulation.Add(child1);
-            newPopulation.Add(child2);
+            if (newPopulation.Count < population.Count)
+                newPopulation.Add(child2);
+        }
+
+        // Ensure parents are distinct if possible (to reduce cloning)
+        private Genome RouletteSelectionDistinct(Genome other)
+        {
+            const int maxTries = 8;
+            Genome candidate = null;
+            for (int i = 0; i < maxTries; i++)
+            {
+                candidate = RouletteSelection();
+                if (!ReferenceEquals(candidate, other))
+                    return candidate;
+            }
+            return candidate ?? RouletteSelection();
         }
 
         void Crossover(Genome mom, Genome dad, out Genome child1, out Genome child2)
@@ -132,35 +164,34 @@ namespace IA_Library_MK2.NN
             child1 = new Genome();
             child2 = new Genome();
 
-            child1.genome = new float[mom.genome.Length];
-            child2.genome = new float[mom.genome.Length];
+            int length = mom.genome.Length;
+            child1.genome = new float[length];
+            child2.genome = new float[length];
 
-            int pivot = rand.Next(0, mom.genome.Length);
+            if (length == 0)
+                return;
+
+            if (length == 1)
+            {
+                // Single gene, just mutate/copy
+                child1.genome[0] = Mutated(mom.genome[0]);
+                child2.genome[0] = Mutated(dad.genome[0]);
+                return;
+            }
+
+            // pivot in [1, length-1] to avoid cloning a whole parent
+            int pivot = rand.Next(1, length);
 
             for (int i = 0; i < pivot; i++)
             {
-                child1.genome[i] = mom.genome[i];
-
-                if (ShouldMutate())
-                    child1.genome[i] += NextFloat(-mutationRate, mutationRate);
-
-                child2.genome[i] = dad.genome[i];
-
-                if (ShouldMutate())
-                    child2.genome[i] += NextFloat(-mutationRate, mutationRate);
+                child1.genome[i] = Mutated(mom.genome[i]);
+                child2.genome[i] = Mutated(dad.genome[i]);
             }
 
-            for (int i = pivot; i < mom.genome.Length; i++)
+            for (int i = pivot; i < length; i++)
             {
-                child2.genome[i] = mom.genome[i];
-
-                if (ShouldMutate())
-                    child2.genome[i] += NextFloat(-mutationRate, mutationRate);
-
-                child1.genome[i] = dad.genome[i];
-
-                if (ShouldMutate())
-                    child1.genome[i] += NextFloat(-mutationRate, mutationRate);
+                child1.genome[i] = Mutated(dad.genome[i]);
+                child2.genome[i] = Mutated(mom.genome[i]);
             }
         }
 
@@ -169,27 +200,44 @@ namespace IA_Library_MK2.NN
             return rand.NextDouble() < mutationChance;
         }
 
+        // Mutate and clamp to [-1, 1]
+        private float Mutated(float value)
+        {
+            if (ShouldMutate())
+            {
+                value += NextFloat(-mutationRate, mutationRate);
+                if (value > 1f) value = 1f;
+                else if (value < -1f) value = -1f;
+            }
+            return value;
+        }
+
         int HandleComparison(Genome x, Genome y)
         {
-            // Lo encontre! Era lista ascendente y los Elites pulleaban los peores
+            // Descending order
             return y.fitness.CompareTo(x.fitness);
         }
 
-
         public Genome RouletteSelection()
         {
-            float rnd = (float)(rand.NextDouble() * Math.Max(totalFitness, 0f));
+            // If all fitness are <= 0, pick uniformly at random
+            if (totalPositiveFitness <= 0f)
+            {
+                return population[rand.Next(population.Count)];
+            }
 
-            float fitness = 0;
+            float rnd = (float)(rand.NextDouble() * totalPositiveFitness);
+            float acc = 0f;
 
             for (int i = 0; i < population.Count; i++)
             {
-                fitness += Math.Max(population[i].fitness, 0f);
-                if (fitness >= rnd)
+                acc += Math.Max(0f, population[i].fitness);
+                if (acc >= rnd)
                     return population[i];
             }
 
-            return null;
+ 
+            return population[0];
         }
 
         // Helper to generate floats in [min, max)
