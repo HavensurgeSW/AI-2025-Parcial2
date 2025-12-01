@@ -15,7 +15,7 @@ namespace IA_Library_MK2
     public class Simulation
     {
         public MKGrid grid;
-        GeneticAlgorithm GenAl =  new GeneticAlgorithm(2, 0.1f, 0.5f);
+        GeneticAlgorithm GenAl =  new GeneticAlgorithm(2, 0.20f, 0.35f);
         int maxHerbivores = 40;
         int maxCarnCount = 10;
         int maxScavengers = 10;
@@ -185,7 +185,8 @@ namespace IA_Library_MK2
         {
             int finishedGeneration = currentGeneration;
 
-            if (finishedGeneration % 500 == 0)
+            //SAVE GENERATIONS NUMBER
+            if (finishedGeneration % 30 == 0)
             {  
                 
                 SaveSimulationData(finishedGeneration);              

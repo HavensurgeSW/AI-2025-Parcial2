@@ -1,9 +1,12 @@
-using System;
+    using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using IA_Library_MK2.NN;
 using Newtonsoft.Json;
+#if UNITY_ENGINE
+using UnityEngine;
+#endif
 
 namespace IA_Library_MK2.ECS
 {
@@ -40,6 +43,33 @@ namespace IA_Library_MK2.ECS
             public float[] P;
         }
 
+        // Resolve path: if relative, place under Unity persistentDataPath (Editor/Player),
+        // otherwise keep absolute path. Outside Unity, fall back to LocalApplicationData.
+        private static string ResolvePath(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath))
+                throw new ArgumentException(nameof(filePath));
+
+            // Absolute paths are used as-is
+            if (Path.IsPathRooted(filePath))
+                return filePath;
+
+            string baseDir = null;
+
+#if UNITY_ENGINE
+            // In Unity (Editor or Player), use persistentDataPath
+            baseDir = Application.persistentDataPath;
+#else
+            // Fallback for non-Unity contexts
+            baseDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrEmpty(baseDir))
+                baseDir = Directory.GetCurrentDirectory();
+#endif
+            // Normalize separators and combine
+            string safeRelative = filePath.TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return Path.Combine(baseDir, safeRelative);
+        }
+
         public static void SaveBrain(string filePath, BrainSaveData data, bool prettyPrint = true)
         {
             if (string.IsNullOrEmpty(filePath))
@@ -47,22 +77,27 @@ namespace IA_Library_MK2.ECS
             if (data == null)
                 throw new ArgumentNullException(nameof(data));
 
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(filePath)) ?? string.Empty);
+            string resolved = ResolvePath(filePath);
+
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(resolved)) ?? string.Empty);
 
             var formatting = prettyPrint ? Formatting.Indented : Formatting.None;
             string json = JsonConvert.SerializeObject(data, formatting);
-            File.WriteAllText(filePath, json);
+            File.WriteAllText(resolved, json);
         }
+
         public static BrainSaveData LoadBrain(string filePath)
         {
             if (string.IsNullOrEmpty(filePath))
                 throw new ArgumentException(nameof(filePath));
-            if (!File.Exists(filePath))
+
+            string resolved = ResolvePath(filePath);
+            if (!File.Exists(resolved))
                 return null;
 
             try
             {
-                string json = File.ReadAllText(filePath);
+                string json = File.ReadAllText(resolved);
                 return JsonConvert.DeserializeObject<BrainSaveData>(json);
             }
             catch

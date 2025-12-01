@@ -42,7 +42,7 @@ public class Carnivore : AI_Agent
             onEnterParameters: () => new object[] { this.moveBrain, SM },
             onTickParameters: () => new object[]
             {
-                moveBrain.outputs, position, NearestHerbPosition, (Action<MKUtil.Vector2>)MoveTo, grid.gridSize, NearestHerb, this, (Action)AskForTransition
+                moveBrain.outputs, position, NearestHerbPosition, (Action<MKUtil.Vector2>)MoveTo, grid.gridSize, NearestHerb, this
             },
             onExitParameters: () => new object[] { SM }
         );
@@ -52,9 +52,9 @@ public class Carnivore : AI_Agent
             onEnterParameters: () => new object[] { this.eatBrain, SM },
             onTickParameters: () => new object[]
             {
-                eatBrain.outputs, position, NearestHerbPosition, this, NearestHerb, (Action)AskForTransition
+                eatBrain.outputs, position, NearestHerbPosition, this, NearestHerb
             },
-            onExitParameters: () => new object[] {SM }
+            onExitParameters: () => new object[] { SM }
         );
 
         fsm.SetTransition(States.MoveToFood, Flags.OnTransitionEat, States.Eating);
@@ -212,7 +212,7 @@ public class Carnivore : AI_Agent
     }
 }
 
-// state classes updated to accept an optional askForTransition delegate
+// state classes with askForTransition removed
 public class CarnMoveState : State
 {
     NeuralNetwork brain;
@@ -245,20 +245,15 @@ public class CarnMoveState : State
         Vector2 mapSize = (Vector2)parameters[4];
         Herbivore herb = parameters[5] as Herbivore;
         Carnivore carn = parameters.Length > 6 ? parameters[6] as Carnivore : null;
-        Action askForTransition = parameters.Length > 7 ? parameters[7] as Action : null;
 
         behaviour.AddMultitreadableBehaviours(0, () =>
         {
-
             if (herb != null && position.x == nearHerbPos.x && position.y == nearHerbPos.y)
             {
                 bool died = herb.ReceiveDamage();
                 brain.fitnessReward += 10f;
 
-                if (died && herb.CanBeEaten())
-                {
-                    askForTransition?.Invoke();
-                }
+                // transition decision removed; higher-level logic will decide
                 return;
             }
 
@@ -317,17 +312,6 @@ public class CarnMoveState : State
                 if (remainingDx > 0 && dir.x == 0) brain.fitnessReward -= 0.5f;
                 if (remainingDy > 0 && dir.y == 0) brain.fitnessReward -= 0.3f;
 
-                //if (newPos.x == nearHerbPos.x && newPos.y == nearHerbPos.y)
-                //{
-                //    bool died = herb.ReceiveDamage();
-                //    brain.fitnessReward += 10f;
-
-                //    if (herb != null && herb.CanBeEaten())
-                //    {
-                //        askForTransition?.Invoke();
-                //    }
-                //    break;
-                //}
                 previousDistance = distanceFromHerb;
 
             }
@@ -365,14 +349,12 @@ public class CarnEatState : State
         Vector2 nearFoodPos = (Vector2)parameters[2];
         Carnivore carn = parameters.Length > 3 ? parameters[3] as Carnivore : null;
         Herbivore herb = parameters.Length > 4 ? parameters[4] as Herbivore : null;
-        Action askForTransition = parameters.Length > 5 ? parameters[5] as Action : null;
 
         behaviour.AddMultitreadableBehaviours(0, () =>
         {
             if (carn == null) return;
             Herbivore herbAtPos = sim?.GetHerbivoreByPosition(carn.position);
 
-            // If already in an eating session, consume the turn
             if (carn.isEating)
             {
                 carn.canRepoduce = true;
@@ -383,16 +365,13 @@ public class CarnEatState : State
                     carn.isEating = false;
                     carn.eatenCount++;
                     carn.hasEaten = true;
-                    // ensure carcass remains available to scavengers after carnivore finishes
                     if (herbAtPos != null)
                         herbAtPos.canBeEatenByScav = true;
-                    // finished eating -> ask whether to transition
-                    askForTransition?.Invoke();
+                    // transition decision removed
                 }
                 return;
             }
 
-            // If not eating yet: if brain requests eat and there's a carcass (dead herb) at position, claim and start eating
             if (outputs != null && outputs.Length > 0 && outputs[0] > 0f && herbAtPos != null && herbAtPos.CanBeEaten())
             {
                 bool claimed = false;
@@ -400,9 +379,7 @@ public class CarnEatState : State
                 {
                     if (herbAtPos.CanBeEaten())
                     {
-                        // claim it so other carnivores won't try to eat the same herb
                         herbAtPos.canBeEatenByCarn = false;
-                        // do not remove scavenger visibility here — carcass should remain visible to scavengers
                         claimed = true;
                     }
                 }
@@ -411,7 +388,6 @@ public class CarnEatState : State
                 {
                     carn.isEating = true;
                     carn.eatTurnsRemaining = carn.maxEating;
-                    // consume one turn immediately
                     carn.eatTurnsRemaining--;
                     brain.fitnessReward += 20f;
                     if (carn.eatTurnsRemaining <= 0)
@@ -422,7 +398,7 @@ public class CarnEatState : State
 
                         if (herbAtPos != null)
                             herbAtPos.canBeEatenByScav = true;
-                        askForTransition?.Invoke();
+                        // transition decision removed
                     }
                 }
             }

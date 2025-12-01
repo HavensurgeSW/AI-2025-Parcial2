@@ -55,7 +55,15 @@ namespace IA_Library_MK2.Entities
             maxFood = 5;
 
             Action<MKUtil.Vector2> onMove = MoveTo;
-            Action onTransitionCriteriaMet = AskForTransition;
+            // Route transition requests to ChooseNextState using the current state brain outputs
+            Action onTransitionCriteriaMet = () =>
+            {
+                var outputs = stateBrain?.outputs;
+                if (outputs != null && outputs.Length > 0)
+                {
+                    ChooseNextState(outputs);
+                }
+            };
 
 
             fsm.AddBehaviour<HerbMoveToFood>(
@@ -108,6 +116,12 @@ namespace IA_Library_MK2.Entities
         }
         public override void Update(float deltaTime)
         {
+            // Decide next state from state brain outputs before ticking the FSM
+            var outputs = stateBrain?.outputs;
+            if (outputs != null && outputs.Length > 0)
+            {
+                ChooseNextState(outputs);
+            }
             fsm.Tick();
         }
 
@@ -158,6 +172,7 @@ namespace IA_Library_MK2.Entities
         
         public override void AskForTransition()
         {
+            // No longer used directly; transitions are handled by ChooseNextState via delegates and Update.
             if (stateBrain == null || stateBrain.outputs == null) return;
             float[] outputs = stateBrain.outputs;
             if (outputs.Length >= 3)

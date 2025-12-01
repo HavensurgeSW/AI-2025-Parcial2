@@ -169,19 +169,17 @@ namespace IA_Library_MK2.Entities
                     {
                         plant.Eat(1);
                         herb.eatingCounter++;
-                        brain.fitnessReward += 20;
+                        brain.fitnessReward += 2500f;
+                        brain.fitnessMultiplier += 1.0f;
                         herb.canRepoduce = true;
 
                         if (herb.eatingCounter >= maxEating)
                         {
                             herb.hasEaten = true;
-                            // reset movedAfterEatingRewarded so the next move after eating can be rewarded
                             herb.movedAfterEatingRewarded = false;
-                            brain.fitnessReward += 30;
-
-                            askForTransition?.Invoke();
-                            herb.eatingCounter = 0;
+                            brain.fitnessReward += 150;
                         }
+                        askForTransition?.Invoke();
                     }
                     else if (herb.hasEaten || (position.x != nearFoodPos.x && position.y == nearFoodPos.y))
                     {
