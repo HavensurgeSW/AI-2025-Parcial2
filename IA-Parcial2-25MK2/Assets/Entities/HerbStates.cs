@@ -223,6 +223,7 @@ namespace IA_Library_MK2.Entities
 
         public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
         {
+            UnityEngine.Debug.Log("Entering Escape State");
             brain = parameters[0] as NeuralNetwork;
             Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
 
@@ -245,7 +246,7 @@ namespace IA_Library_MK2.Entities
             BehavioursActions behaviour = new BehavioursActions();
             behaviour.AddMultitreadableBehaviours(0, () =>
             {
-                // initialize once
+    
                 if (previousDistance == float.PositiveInfinity)
                     previousDistance = MKMath.GetLinearDistanceFrom(position, nearEnemyPos);
 
@@ -272,7 +273,8 @@ namespace IA_Library_MK2.Entities
                 }
 
                 float distance = MKMath.GetLinearDistanceFrom(position, nearEnemyPos);
-                if (distance >= previousDistance)
+
+                if (distance > previousDistance)
                 {
                     brain.fitnessReward += 20;
                     brain.fitnessMultiplier += 0.10f;

@@ -25,6 +25,7 @@ public class Carnivore : AI_Agent
     public int eatTurnsRemaining = 0;
     public int maxEating = 1;
     public int eatenCount = 0;
+    public int killsCount = 0; // ADDED
 
     public Carnivore(Simulation sm, MKGrid grid, NeuralNetwork stateBrain, NeuralNetwork moveBrain, NeuralNetwork eatBrain) : base(sm, grid, stateBrain)
     {
@@ -136,6 +137,7 @@ public class Carnivore : AI_Agent
 
         eatTurnsRemaining = 0;
         eatenCount = 0;
+        killsCount = 0; // ADDED
 
         NearestHerbPosition = new MKUtil.Vector2(0, 0);
         NearestHerb = null;
@@ -255,9 +257,13 @@ public class CarnMoveState : State
                 bool died = herb.ReceiveDamage();
                 brain.fitnessReward += 10f;
 
-                if (died && herb.CanBeEaten())
+                if (died)
                 {
-                    askForTransition?.Invoke();
+                    if (carn != null) carn.killsCount++; // ADDED
+                    if (herb.CanBeEaten())
+                    {
+                        askForTransition?.Invoke();
+                    }
                 }
                 return;
             }
@@ -317,17 +323,6 @@ public class CarnMoveState : State
                 if (remainingDx > 0 && dir.x == 0) brain.fitnessReward -= 0.5f;
                 if (remainingDy > 0 && dir.y == 0) brain.fitnessReward -= 0.3f;
 
-                //if (newPos.x == nearHerbPos.x && newPos.y == nearHerbPos.y)
-                //{
-                //    bool died = herb.ReceiveDamage();
-                //    brain.fitnessReward += 10f;
-
-                //    if (herb != null && herb.CanBeEaten())
-                //    {
-                //        askForTransition?.Invoke();
-                //    }
-                //    break;
-                //}
                 previousDistance = distanceFromHerb;
 
             }

@@ -47,6 +47,7 @@ namespace IA_Library_MK2
         NeuralData herbEatBrainData;
         NeuralData herbEscapeBrainData;
         int survivingHerbs;
+        int carnivoreKills; // ADDED
 
         //Carnivore stuff
         List<BrainModel> carnModel = new List<BrainModel>();
@@ -257,7 +258,7 @@ namespace IA_Library_MK2
             }
 
             survivingHerbs = count;
-            UnityEngine.Debug.Log(survivingHerbs);
+            UnityEngine.Debug.Log("Herb eats: " + survivingHerbs);
 
             bool isGenerationDead = (count <= 1);
             // Average among eaters only (if you need global average keep herbivores.Count).
@@ -273,6 +274,7 @@ namespace IA_Library_MK2
         {
             int count = 0;
             float totalFitness = 0f;
+            int totalKills = 0; // ADDED
 
             
             foreach (Carnivore current in carnivores)
@@ -282,6 +284,7 @@ namespace IA_Library_MK2
                 if (current.hasEaten || current.eatenCount > 0)
                 {
                     count++;
+                    totalKills += current.killsCount; // ADDED
                 }
                 else
                 {
@@ -295,6 +298,8 @@ namespace IA_Library_MK2
             bool isGenerationDead = (count <= 1);
             averageCarnFitness = carnivores.Count == 0 ? 0f : totalFitness / carnivores.Count;
 
+            carnivoreKills = totalKills;          // ADDED
+            UnityEngine.Debug.Log("Carn kills: "+carnivoreKills);
   
             EpochSingleCarnivores(carnStateBrain, isGenerationDead, carnStateBrainData);
             EpochSingleCarnivores(carnMoveBrain, isGenerationDead, carnMoveBrainData);
@@ -347,7 +352,6 @@ namespace IA_Library_MK2
             }
         }
 
-        // updated: handle extinction by saving previous genomes and using higher mutation rates
         void EpochSingle(List<NeuralNetwork> brains, bool exctinct, NeuralData brainData) {
             if (brains == null || brains.Count == 0) return;
 
@@ -430,6 +434,7 @@ namespace IA_Library_MK2
                             carnivores[i].SetBrain(newGenomes[i], brains[i]);
                     }
                  
+
 
             }
             else
