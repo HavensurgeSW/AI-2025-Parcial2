@@ -17,7 +17,7 @@ namespace IA_Library_MK2
         public MKGrid grid;
         GeneticAlgorithm GenAl =  new GeneticAlgorithm(2, 0.1f, 0.5f);
         int maxHerbivores = 40;
-        int maxCarnCount = 10;
+        int maxCarnCount = 40;
         int maxScavengers = 10;
         int maxPlants;
 
@@ -33,6 +33,14 @@ namespace IA_Library_MK2
         public float averageCarnFitness = 0f;
 
         private Dictionary<uint, NeuralNetwork> entities = new Dictionary<uint, NeuralNetwork>();
+
+        // Freeze herbivore movement support
+        private readonly int herbivoreFreezeGenerations = 20; // freeze duration
+        private int herbivoreMovementFreezeUntilGen;          
+        public bool IsHerbivoreMovementFrozen
+        {
+            get { return currentGeneration <= herbivoreMovementFreezeUntilGen; }
+        }
 
         //Herbivore stuff
         List<BrainModel> herbModel = new List<BrainModel>();
@@ -81,6 +89,8 @@ namespace IA_Library_MK2
             this.carnModel = carnModels;
             this.scavModel = scavModels;
 
+            // compute freeze window starting at currentGeneration (inclusive)
+            herbivoreMovementFreezeUntilGen = currentGeneration + Math.Max(0, herbivoreFreezeGenerations) - 1;
 
             if (herbModel != null && herbModel.Count >= 4)
             {
@@ -187,45 +197,50 @@ namespace IA_Library_MK2
             int finishedGeneration = currentGeneration;
 
             if (finishedGeneration % 500 == 0)
-            {  
-                
-                SaveSimulationData(finishedGeneration);              
+            {
+                SaveSimulationData(finishedGeneration);
             }
 
             currentGeneration++;
             currentTurn = 0;
-
 
             RecreatePlants();
 
             int worldWidth = Math.Max(1, (int)(grid.gridSize.x * grid.cellSize));
             int worldHeight = Math.Max(1, (int)(grid.gridSize.y * grid.cellSize));
 
+            // Herbivores: 0..25% Y band
             int bottomMaxY = Math.Max(0, (int)(worldHeight / 4f) - 1);
             for (int i = 0; i < herbivores.Count; i++)
             {
                 Herbivore herb = herbivores[i];
+                herb.Reset(); // reset first
                 var spawn = RandomizePositionBetween(new MKUtil.Vector2(0, 0), new MKUtil.Vector2(worldWidth - 1, bottomMaxY));
                 herb.position.x = spawn.x;
                 herb.position.y = spawn.y;
-                herb.Reset();
             }
+
+            // Carnivores: 75..100% Y band
             int topMinY = Math.Max(0, (int)((worldHeight * 3f) / 4f));
             for (int i = 0; i < carnivores.Count; i++)
             {
                 Carnivore carn = carnivores[i];
+                carn.Reset(); // reset first
                 var spawn = RandomizePositionBetween(new MKUtil.Vector2(0, topMinY), new MKUtil.Vector2(worldWidth - 1, worldHeight - 1));
                 carn.position.x = spawn.x;
                 carn.position.y = spawn.y;
-                carn.Reset();
             }
+
+            // Scavengers: anywhere
             for (int i = 0; i < scavengers.Count; i++)
             {
                 var s = scavengers[i];
+                s.Reset(); // reset first
                 var spawn = RandomizePositionBetween(new MKUtil.Vector2(0, 0), new MKUtil.Vector2(worldWidth - 1, worldHeight - 1));
                 s.position.x = spawn.x;
                 s.position.y = spawn.y;
-                s.Reset();
+                // Optionally keep worldPos in sync if used for flocking visuals/logic:
+                // s.worldPos = new Vector2f(spawn.x, spawn.y);
             }
         }
 

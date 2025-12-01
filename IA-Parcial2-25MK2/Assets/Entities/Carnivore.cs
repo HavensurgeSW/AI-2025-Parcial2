@@ -251,15 +251,21 @@ public class CarnMoveState : State
 
         behaviour.AddMultitreadableBehaviours(0, () =>
         {
-
+            // If already on a carcass, don't inflict further damage; try to transition to Eat
             if (herb != null && position.x == nearHerbPos.x && position.y == nearHerbPos.y)
             {
+                if (herb.CanBeEaten())
+                {
+                    askForTransition?.Invoke();
+                    return;
+                }
+
                 bool died = herb.ReceiveDamage();
                 brain.fitnessReward += 10f;
 
                 if (died)
                 {
-                    if (carn != null) carn.killsCount++; // ADDED
+                    if (carn != null) carn.killsCount++; // count kill exactly once
                     if (herb.CanBeEaten())
                     {
                         askForTransition?.Invoke();
@@ -312,7 +318,6 @@ public class CarnMoveState : State
                 if (previousDistance == float.PositiveInfinity)
                     previousDistance = MKMath.GetLinearDistanceFrom(position, nearHerbPos);
 
-
                 brain.fitnessReward += delta * 5f;
 
                 if (Math.Abs(delta) < 0.001f)
@@ -324,10 +329,7 @@ public class CarnMoveState : State
                 if (remainingDy > 0 && dir.y == 0) brain.fitnessReward -= 0.3f;
 
                 previousDistance = distanceFromHerb;
-
             }
-
-        
         });
         return behaviour;
     }
@@ -367,7 +369,7 @@ public class CarnEatState : State
             if (carn == null) return;
             Herbivore herbAtPos = sim?.GetHerbivoreByPosition(carn.position);
 
-            // If already in an eating session, consume the turn
+            // If already eating, consume the session
             if (carn.isEating)
             {
                 carn.canRepoduce = true;
@@ -378,32 +380,35 @@ public class CarnEatState : State
                     carn.isEating = false;
                     carn.eatenCount++;
                     carn.hasEaten = true;
-                    // ensure carcass remains available to scavengers after carnivore finishes
                     if (herbAtPos != null)
                         herbAtPos.canBeEatenByScav = true;
-                    // finished eating -> ask whether to transition
                     askForTransition?.Invoke();
                 }
                 return;
             }
 
-            // If not eating yet: if brain requests eat and there's a carcass (dead herb) at position, claim and start eating
+            // If requesting eat and carcass present, claim and start eating
             if (outputs != null && outputs.Length > 0 && outputs[0] > 0f && herbAtPos != null && herbAtPos.CanBeEaten())
             {
                 bool claimed = false;
+                // claim carcass for carnivores
                 lock (herbAtPos)
                 {
                     if (herbAtPos.CanBeEaten())
                     {
-                        // claim it so other carnivores won't try to eat the same herb
                         herbAtPos.canBeEatenByCarn = false;
-                        // do not remove scavenger visibility here — carcass should remain visible to scavengers
                         claimed = true;
                     }
                 }
 
                 if (claimed)
                 {
+                    // credit kill once if not yet credited (handles carcasses killed by others or same tick)
+                    if (herbAtPos.TryCreditKill())
+                    {
+                        carn.killsCount++;
+                    }
+
                     carn.isEating = true;
                     carn.eatTurnsRemaining = carn.maxEating;
                     // consume one turn immediately
@@ -414,7 +419,6 @@ public class CarnEatState : State
                         carn.isEating = false;
                         carn.eatenCount++;
                         carn.hasEaten = true;
-
                         if (herbAtPos != null)
                             herbAtPos.canBeEatenByScav = true;
                         askForTransition?.Invoke();

@@ -30,11 +30,14 @@ namespace IA_Library_MK2.Entities
 
         public string debugInfo = "";
 
-
         public bool movedAfterEatingRewarded = false;
 
         public int eatingCounter = 0;
         public Plant currentPlantBeingEaten = null;
+
+        // ensure damage accounting is atomic and counted once
+        private readonly object damageLock = new object();
+        private bool killCredited = false;
 
         public Herbivore() : base()
         {
@@ -56,7 +59,6 @@ namespace IA_Library_MK2.Entities
 
             Action<MKUtil.Vector2> onMove = MoveTo;
             Action onTransitionCriteriaMet = AskForTransition;
-
 
             fsm.AddBehaviour<HerbMoveToFood>(
                 States.MoveToFood,
@@ -184,9 +186,13 @@ namespace IA_Library_MK2.Entities
             }
         }
 
-
         public override void MoveTo(MKUtil.Vector2 direction)
         {
+            // Freeze movement for first N generations as configured in Simulation
+            if (SM != null && SM.IsHerbivoreMovementFrozen)
+            {
+                return;
+            }
 
             int newX = position.x + direction.x;
             int newY = position.y + direction.y;
@@ -204,9 +210,7 @@ namespace IA_Library_MK2.Entities
             currentFood = 0;
 
             eatingCounter = 0;
-            currentPlantBeingEaten = null;
-
-            position.y = 0;
+            currentPlantBeingEaten = null;  
 
             moveFoodBrain?.ResetFitness();
             moveToEscapeBrain?.ResetFitness();
@@ -215,6 +219,7 @@ namespace IA_Library_MK2.Entities
 
             canBeEatenByCarn = false;
             canBeEatenByScav = false;
+            killCredited = false; // reset
 
             movedAfterEatingRewarded = false;
             canRepoduce = false;
@@ -227,17 +232,36 @@ namespace IA_Library_MK2.Entities
             hasEaten = state;
         }
 
+        // ensure lethal blow sets carcass flags and resets kill credit
         public bool ReceiveDamage()
         {
-            lives--;
-            if (lives <= 0)
+            lock (damageLock)
             {
-                canBeEatenByCarn = true;
-                canBeEatenByScav = true;
-                fsm.ForcedState(States.Dead);
+                if (lives <= 0) return false;
+
+                lives--;
+                if (lives <= 0)
+                {
+                    canBeEatenByCarn = true;
+                    canBeEatenByScav = true;
+                    killCredited = false; // allow one credit
+                    fsm.ForcedState(States.Dead);
+                    return true;
+                }
+                return false;
+            }
+        }
+
+        // allow one-time kill credit from carnivore side
+        public bool TryCreditKill()
+        {
+            lock (damageLock)
+            {
+                if (lives > 0) return false;        // not dead, no credit
+                if (killCredited) return false;     // already credited
+                killCredited = true;
                 return true;
             }
-            return false;
         }
 
         public bool CanBeEaten()
