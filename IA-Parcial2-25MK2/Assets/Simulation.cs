@@ -1105,5 +1105,34 @@ namespace IA_Library_MK2
             return appliedAny;
         }
 
+        public MKUtil.Vector2 GetNearestCarcass(MKUtil.Vector2 position)
+        {
+            Herbivore resultHerb = null;
+            float bestDistSq = float.MaxValue;
+
+            // A carcass is any herbivore that is dead or explicitly marked edible for scavengers.
+            foreach (Herbivore herb in herbivores)
+            {
+                if (herb == null) continue;
+
+                bool isCarcass = (herb.lives <= 0) || herb.canBeEatenByScav || herb.CanBeEaten();
+                if (!isCarcass) continue;
+
+                float dx = herb.position.x - position.x;
+                float dy = herb.position.y - position.y;
+                float distSq = dx * dx + dy * dy;
+
+                if (distSq < bestDistSq)
+                {
+                    bestDistSq = distSq;
+                    resultHerb = herb;
+                }
+            }
+
+            if (resultHerb == null)
+                return position;
+
+            return resultHerb.position;
+        }
     }
 }

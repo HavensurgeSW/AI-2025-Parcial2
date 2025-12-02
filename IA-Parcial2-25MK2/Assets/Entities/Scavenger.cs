@@ -7,7 +7,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-
 namespace IA_Library_MK2.Entities
 {
     public class Scavenger : AI_Agent
@@ -40,18 +39,20 @@ namespace IA_Library_MK2.Entities
 
             Action<MKUtil.Vector2f> setDir = MoveTo;
             Action<int> setEatingCounter;
-           
+
+            // Added Simulation reference to onEnter parameters to allow activation/deactivation
             fsm.AddBehaviour<ScavMoveToEatState>(States.MoveToFood,
-                onEnterParameters: () => { return new object[] { stateBrain, worldPos, minEatRadius, flockingBrain }; },
+                onEnterParameters: () => { return new object[] { stateBrain, SM, worldPos, minEatRadius, flockingBrain }; },
                 onTickParameters: () =>
                 {
                     return new object[]
-                    {  
+                    {
                         flockingBrain.outputs, worldPos, nearFoodPos, minEatRadius, hasEaten, nearHerbivore,
                         setDir, currentFood, setEatingCounter = b => currentFood = b, dir, rotation, speed,
                         radius, nearBoids, deltaTime, this
                     };
-                });
+                },
+                onExitParameters: () => { return new object[] { stateBrain, SM, flockingBrain }; });
 
             fsm.ForcedState(States.MoveToFood);
         }
@@ -64,7 +65,6 @@ namespace IA_Library_MK2.Entities
 
         public override void Reset()
         {
-           
             eaten = false;
             canRepoduce = false;
             currentFood = 0;
@@ -81,13 +81,14 @@ namespace IA_Library_MK2.Entities
 
             nearBoids?.Clear();
             nearHerbivore = null;
+            hasEaten = false;
 
             fsm.ForcedState(States.MoveToFood);
         }
 
         public override void ChooseNextState(float[] outputs)
         {
-            throw new NotImplementedException();
+            // Single state currently – no transitions required
         }
 
         public void MoveTo(Vector2f direction)
@@ -97,14 +98,13 @@ namespace IA_Library_MK2.Entities
 
         public override void MoveTo(MKUtil.Vector2 direction)
         {
-            throw new NotImplementedException();
+            // Not used for scavengers (continuous movement)
         }
 
         public void Move(float deltaTime)
         {
             Vector2f dirf = dir;
             worldPos += dirf * speed * deltaTime;
-
 
             int maxX = Math.Max(1, grid.gridSize.x);
             int maxY = Math.Max(1, grid.gridSize.y);
@@ -114,6 +114,9 @@ namespace IA_Library_MK2.Entities
 
             if (worldPos.y < 0f) worldPos.y = maxY - 1;
             else if (worldPos.y >= maxY) worldPos.y = 0;
+
+            position.x = (int)Math.Floor(worldPos.x);
+            position.y = (int)Math.Floor(worldPos.y);
         }
 
         public override void SettingBrainUpdate(float deltaTime)
@@ -123,7 +126,6 @@ namespace IA_Library_MK2.Entities
 
             if (stateBrain != null)
             {
-
                 MKUtil.Vector2f dirToFood = new MKUtil.Vector2f(nearFoodPos.x - position.x, nearFoodPos.y - position.y);
                 if (dirToFood != MKUtil.Vector2f.Zero)
                     dirToFood = MKUtil.Vector2f.Normalize(dirToFood);
@@ -132,6 +134,7 @@ namespace IA_Library_MK2.Entities
                 if (forward != MKUtil.Vector2f.Zero)
                     forward = MKUtil.Vector2f.Normalize(forward);
 
+                // Inputs: vector to carcass + current forward
                 stateBrain.inputs = new[] { dirToFood.x, dirToFood.y, forward.x, forward.y };
             }
 
@@ -155,8 +158,8 @@ namespace IA_Library_MK2.Entities
 
         public override MKUtil.Vector2 GetNearestFoodPosition()
         {
-
-            return SM.GetNearestHerbivorePosition(position);
+            // Use carcass positions instead of live herbivores
+            return SM.GetNearestCarcass(position);
         }
 
         public Herbivore GetNearestFoodAgent()
@@ -200,329 +203,242 @@ namespace IA_Library_MK2.Entities
                 if (!ReferenceEquals(stateBrain, brain))
                     stateBrain = brain;
             }
-        }
+        }   
         public override void AskForTransition()
         {
-            throw new NotImplementedException();
+            // No multi-state transitions for scavenger yet
         }
     }
-}
 
-public class ScavMoveToEatState : State
-{
-    private float MinEatRadius;
-    private int counter;
-    private Vector2f dir;
-    private float speed;
-    private float radius;
-    private NeuralNetwork flockingBrain;
-    private NeuralNetwork brain;
-    Vector2f Aligment;
-    Vector2f Cohesion;
-    Vector2f Separation;
-    Vector2f position;
-    float positiveHalf;
-    float negativeHalf;
-
-    private int nearDeadHerbCounter = 0;
-    private const float DeadHerbRadius = 6f; // 6 tiles
-    private const int RequiredTurnsNearDeadHerb = 30; // 30 turns
-
-    public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
+    public class ScavMoveToEatState : State
     {
-        brain = parameters[0] as NeuralNetwork;
-        position = (MKUtil.Vector2f)(parameters[1]);
-        MinEatRadius = (float)(parameters[2]);
-        positiveHalf = 0.5f;
-        negativeHalf = -0.5f;
-        flockingBrain = parameters[3] as NeuralNetwork;
-        return default;
-    }
+        NeuralNetwork stateBrain;
+        NeuralNetwork flockingBrain;
+        Simulation sim;
 
-    public override BehavioursActions GetTickBehaviour(params object[] parameters)
-    {
-        BehavioursActions behaviour = new BehavioursActions();
+        // Counters for proximity & carcass lifecycle
+        int proximityTurns;
+        int carcassPresenceTurns;
 
-        // first parameter is now flockingBrain.outputs (turning + multipliers)
-        float[] outputs = parameters[0] as float[];
-        position = (MKUtil.Vector2f)(parameters[1]);
-        MKUtil.Vector2 nearFoodPos = (MKUtil.Vector2)parameters[2];
-        MinEatRadius = (float)(parameters[3]);
-        bool hasEatenFood = (bool)parameters[4];
-        Herbivore herbivore = parameters[5] as Herbivore;
-        var onMove = parameters[6] as Action<Vector2f>;
-        counter = (int)parameters[7];
-        var onEat = parameters[8] as Action<int>;
-        dir = (Vector2f)parameters[9];
-        float rotation = (float)(parameters[10]);
-        speed = (float)(parameters[11]);
-        radius = (float)(parameters[12]);
-        List<Scavenger> nearScavengers = parameters[13] as List<Scavenger>;
-        float deltaTime = (float)parameters[14];
-        Scavenger scav = parameters[15] as Scavenger;
+        // Cached radius for eating logic
+        float eatRadius;
 
-        behaviour.AddMultitreadableBehaviours(0, () =>
+        public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
         {
-            List<Vector2f> newPositions = new List<Vector2f> { nearFoodPos };
-            float distanceFromFood = GetDistanceFrom(newPositions);
+            stateBrain = parameters[0] as NeuralNetwork;
+            sim = parameters[1] as Simulation;
+            Vector2f worldPos = (Vector2f)parameters[2]; // not used directly, kept for symmetry
+            eatRadius = (float)parameters[3];
+            flockingBrain = parameters[4] as NeuralNetwork;
 
-            if (distanceFromFood < MinEatRadius && !hasEatenFood)
+            proximityTurns = 0;
+            carcassPresenceTurns = 0;
+
+            sim?.SetBrainActive(stateBrain, true);
+            sim?.SetBrainActive(flockingBrain, true);
+
+            return default;
+        }
+
+        public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
+        {
+            NeuralNetwork sb = parameters[0] as NeuralNetwork;
+            Simulation s = parameters[1] as Simulation;
+            NeuralNetwork fb = parameters[2] as NeuralNetwork;
+            s?.SetBrainActive(sb, false);
+            s?.SetBrainActive(fb, false);
+            return default;
+        }
+
+        public override BehavioursActions GetTickBehaviour(params object[] parameters)
+        {
+            // Parameters:
+            // 0 outputs (flocking brain), 1 worldPos, 2 nearFoodPos, 3 minEatRadius, 4 hasEaten,
+            // 5 nearHerbivore, 6 setDir, 7 currentFood, 8 setEatingCounter, 9 dir, 10 rotation,
+            // 11 speed, 12 radius, 13 nearBoids, 14 deltaTime, 15 self
+            float[] outputs = parameters[0] as float[];
+            Vector2f worldPos = (Vector2f)parameters[1];
+            MKUtil.Vector2 nearFoodPos = (MKUtil.Vector2)parameters[2];
+            float minEatRadius = (float)parameters[3];
+            bool hasEaten = (bool)parameters[4];
+            Herbivore nearHerb = parameters[5] as Herbivore; // could be null
+            var setDir = parameters[6] as Action<Vector2f>;
+            int currentFood = (int)parameters[7];
+            var setEatingCounter = parameters[8] as Action<int>;
+            Vector2f currentDir = (Vector2f)parameters[9];
+            float rotation = (float)parameters[10];
+            float speed = (float)parameters[11];
+            float boidRadius = (float)parameters[12];
+            List<Scavenger> neighbors = parameters[13] as List<Scavenger>;
+            float deltaTime = (float)parameters[14];
+            Scavenger self = parameters[15] as Scavenger;
+
+            BehavioursActions behaviour = new BehavioursActions();
+            behaviour.AddMultitreadableBehaviours(0, () =>
             {
-                counter++;
-                onEat.Invoke(counter);
-                brain.fitnessReward += 1;
 
-                if (counter >= 20)
+                Vector2f forward = currentDir;
+                if (forward != Vector2f.Zero) forward = Vector2f.Normalize(forward);
+                Vector2f alignment = Vector2f.Zero;
+                Vector2f cohesion = Vector2f.Zero;
+                Vector2f separation = Vector2f.Zero;
+
+                // Separation tuning
+                float minSep = Math.Max(boidRadius * 2.0f, 1f);     // desired gap between agents
+                float hardSep = Math.Max(boidRadius * 1.1f, 0.5f);   // very close => strong push
+                float minSepSq = minSep * minSep;
+                float hardSepSq = hardSep * hardSep;
+
+                int nCount = 0;
+                float nearestSq = float.MaxValue;
+                Vector2f nearestDiff = Vector2f.Zero;
+
+                for (int i = 0; i < neighbors.Count; i++)
                 {
-                    brain.fitnessReward += 20;
-                    brain.fitnessMultiplier += 0.10f;
-                    hasEatenFood = true;
-                }
-            }
-            else if (distanceFromFood > MinEatRadius)
-            {
-                brain.fitnessMultiplier -= 0.05f;
-            }
+                    var n = neighbors[i];
+                    if (n == null || ReferenceEquals(n, self)) continue;
+                    nCount++;
 
+                    Vector2f nForward = n.dir;
+                    if (nForward != Vector2f.Zero) nForward = Vector2f.Normalize(nForward);
+                    alignment += nForward;
+                    cohesion += n.worldPos;
 
-            if (herbivore != null)
-            {
-                bool isDeadHerb = false;
-                try
-                {
-                    isDeadHerb = (herbivore.lives <= 0) || herbivore.CanBeEaten();
-                }
-                catch
-                {
-                    isDeadHerb = (herbivore.lives <= 0);
-                }
+                    Vector2f diff = worldPos - n.worldPos;
+                    float distSq = diff.x * diff.x + diff.y * diff.y;
 
-                if (isDeadHerb)
-                {                    
-                    var herbPos = new Vector2f(herbivore.position.x, herbivore.position.y);
-                    float distToHerb = Vector2f.Distance(position, herbPos);
-
-                    if (distToHerb <= DeadHerbRadius)
+                    if (distSq < nearestSq)
                     {
-                        nearDeadHerbCounter++;
-
-                        if (nearDeadHerbCounter >= RequiredTurnsNearDeadHerb)
-                        {
-                            if (scav != null)
-                                scav.canRepoduce = true;
-                            brain.fitnessReward += 5f;
-                        }
+                        nearestSq = distSq;
+                        nearestDiff = diff;
                     }
-                    else
-                    {
 
-                        if (nearDeadHerbCounter > 0) nearDeadHerbCounter = 0;
-                        if (scav != null && scav.canRepoduce) scav.canRepoduce = false;
+                    // Repel when inside the preferred gap
+                    if (distSq > 1e-4f && distSq < minSepSq)
+                    {
+                        separation += diff / distSq; // stronger the closer it gets
+                    }
+                }
+
+                if (nCount > 0)
+                {
+                    alignment /= nCount;
+                    if (alignment != Vector2f.Zero) alignment = Vector2f.Normalize(alignment);
+
+                    cohesion /= nCount;
+                    cohesion -= worldPos;
+                    if (cohesion != Vector2f.Zero) cohesion = Vector2f.Normalize(cohesion);
+
+                    if (separation != Vector2f.Zero) separation = Vector2f.Normalize(separation);
+                }
+
+                float wAlign = outputs.Length > 0 ? outputs[0] : 0f;
+                float wCoh   = outputs.Length > 1 ? outputs[1] : 0f;
+                float wSep   = outputs.Length > 2 ? outputs[2] : 0f;
+                float wFwd   = outputs.Length > 3 ? outputs[3] : 1f;
+
+                // Base flocking steer. Ensure separation has a minimum influence
+                Vector2f steer = alignment * wAlign
+                               + cohesion  * wCoh
+                               + separation * (0.75f + Math.Max(0f, wSep)) // guaranteed separation
+                               + forward   * wFwd;
+
+                // Strong, non-negotiable push when too close
+                if (nearestSq < hardSepSq && nearestDiff != Vector2f.Zero)
+                {
+                    steer += Vector2f.Normalize(nearestDiff) * 2.0f;   // strong push
+                }
+                else if (nearestSq < minSepSq && nearestDiff != Vector2f.Zero)
+                {
+                    steer += Vector2f.Normalize(nearestDiff) * 0.5f;   // gentle push
+                }
+
+                // Optional turning decision (outputs[4]) remains unchanged
+
+                if (steer != Vector2f.Zero)
+                    steer = Vector2f.Normalize(steer);
+
+                // Ensure continuous movement
+                if (steer == Vector2f.Zero)
+                    steer = forward == Vector2f.Zero ? new Vector2f(1, 0) : forward;
+
+                setDir?.Invoke(steer);
+
+                // ----------------------------
+                // Carcass proximity & eating logic
+                // ----------------------------
+                float dx = (worldPos.x - nearFoodPos.x);
+                float dy = (worldPos.y - nearFoodPos.y);
+                float distance = (float)Math.Sqrt(dx * dx + dy * dy);
+
+                // Within radius counts toward proximity
+                if (distance <= minEatRadius)
+                {
+                    proximityTurns++;
+                    carcassPresenceTurns++;
+
+                    // Reward staying near carcass to learn approach
+                    stateBrain.fitnessMultiplier += 0.05f;
+                    stateBrain.fitnessReward += 1f;
+
+                    // After 20 turns near carcass allow eating (once per carcass)
+                    if (proximityTurns >= 20 && !hasEaten)
+                    {
+                        currentFood++;
+                        setEatingCounter?.Invoke(currentFood);
+                        self.SetEatState(true);
+                        self.canRepoduce = true;
+                        stateBrain.fitnessReward += 50f;
+                        stateBrain.fitnessMultiplier += 0.25f;
+                        // reset proximity so additional carcasses require time again
+                        proximityTurns = 0;
+                    }
+
+                    // Carcass disappears after 30 presence turns
+                    if (carcassPresenceTurns >= 30)
+                    {
+                        // Small final reward for fully consuming/clearing
+                        stateBrain.fitnessReward += 10f;
+                        carcassPresenceTurns = 0;
                     }
                 }
                 else
                 {
-
-                    if (nearDeadHerbCounter > 0) nearDeadHerbCounter = 0;
-                    if (scav != null && scav.canRepoduce) scav.canRepoduce = false;
-                }
-            }
-            float leftValue = 0f;
-            float rightValue = 0f;
-            if (outputs != null && outputs.Length >= 2)
-            {
-                leftValue = outputs[0];
-                rightValue = outputs[1];
-            }
-
-            float netRotationValue = leftValue - rightValue;
-            float turnAngle = netRotationValue * ((float)Math.PI / 180f);
-
-            var rotationMatrix = new Matrix3x2(
-                (float)Math.Cos(turnAngle), (float)Math.Sin(turnAngle),
-                (float)-Math.Sin(turnAngle), (float)Math.Cos(turnAngle),
-                0f, 0f
-            );
-
-            dir = Vector2f.Transform(dir, rotationMatrix);
-            dir = Vector2f.Normalize(dir);
-            rotation += netRotationValue;
-
-            rotation = (rotation + 360) % 360;
-        });
-
-        behaviour.AddMultitreadableBehaviours(1, () =>
-        {
-
-            if (flockingBrain == null || flockingBrain.outputs == null)
-                return;
-
-            if (flockingBrain.outputs.Length < 6)
-                return;
-
-
-            if (nearScavengers == null || nearScavengers.Count == 0)
-            {
-                flockingBrain.fitnessMultiplier -= 0.02f;
-                return;
-            }
-
-
-            Vector2f alignmentCalc, cohesionCalc, separationCalc;
-            try
-            {
-                alignmentCalc = AlignmentCalc(nearScavengers);
-            }
-            catch { alignmentCalc = Vector2f.Zero; }
-
-            try
-            {
-                cohesionCalc = CohesionCalc(nearScavengers, position, herbivore, scav.grid);
-            }
-            catch { cohesionCalc = Vector2f.Zero; }
-
-            try
-            {
-                separationCalc = SeparationCalc(nearScavengers);
-            }
-            catch { separationCalc = Vector2f.Zero; }
-
-            if (alignmentCalc != Vector2f.Zero) alignmentCalc = Vector2f.Normalize(alignmentCalc);
-            if (cohesionCalc != Vector2f.Zero) cohesionCalc = Vector2f.Normalize(cohesionCalc);
-            if (separationCalc != Vector2f.Zero) separationCalc = Vector2f.Normalize(separationCalc);
-            Vector2f forward = dir;
-            if (forward != Vector2f.Zero) forward = Vector2f.Normalize(forward);
-
-
-            float alignMul =      flockingBrain.outputs[2];
-            float cohesionMul =   flockingBrain.outputs[3];
-            float separationMul = flockingBrain.outputs[4];
-            float directionMul =  flockingBrain.outputs[5];
-
-            Vector2f flockingInfluence = Vector2f.Zero;
-            flockingInfluence += alignmentCalc * alignMul;
-            flockingInfluence += cohesionCalc * cohesionMul;
-            flockingInfluence += separationCalc * separationMul;
-            flockingInfluence += forward * directionMul;
-
-     
-            Vector2f finalDirection = flockingInfluence;
-            if (finalDirection == Vector2f.Zero)
-                finalDirection = forward != Vector2f.Zero ? forward : new Vector2f(1, 0);
-            else
-                finalDirection = Vector2f.Normalize(finalDirection);
-
-            onMove.Invoke(finalDirection);
-            position += finalDirection * speed * deltaTime;
-
-            try
-            {
-                if (alignmentCalc != Vector2f.Zero)
-                {
-                    float alignScore = finalDirection.x * alignmentCalc.x + finalDirection.y * alignmentCalc.y;
-                    if (alignScore > 0.5f) flockingBrain.fitnessReward += 1.5f;
-                    else flockingBrain.fitnessMultiplier -= 0.02f;                }
-
-
-                if (cohesionCalc != Vector2f.Zero)
-                {
-                    float cohesionScore = finalDirection.x * cohesionCalc.x + finalDirection.y * cohesionCalc.y;
-                    if (cohesionScore > 1.0f && cohesionScore <2.0f) flockingBrain.fitnessReward += 1.0f;
-                    else flockingBrain.fitnessMultiplier -= 0.02f;
+                    // Leaving radius resets proximity build-up (but not carcass presence counter)
+                    if (proximityTurns > 0)
+                        stateBrain.fitnessMultiplier -= 0.05f;
+                    proximityTurns = 0;
                 }
 
-                if (separationCalc != Vector2f.Zero)
+                // ----------------------------
+                // Overlap avoidance reward / penalty
+                // ----------------------------
+                float closeSq = boidRadius * boidRadius * 0.25f; // actual overlap
+                bool tooClose = nearestSq < closeSq;
+                bool crowded  = nearestSq < minSepSq;
+
+                if (tooClose)
                 {
-                    float separationScore = finalDirection.x * separationCalc.x + finalDirection.y * separationCalc.y;
-                    if (separationScore > 0.5f && separationScore< 0.7f) flockingBrain.fitnessReward += 1.0f;
-                    else flockingBrain.fitnessMultiplier -= 0.02f;
+                    flockingBrain.fitnessMultiplier -= 0.20f;
+                    flockingBrain.fitnessReward     -= 5f;
                 }
-            }
-            catch
-            {
-                flockingBrain.fitnessMultiplier -= 0.05f;
-            }
-        });
+                else if (crowded)
+                {
+                    flockingBrain.fitnessMultiplier -= 0.05f;
+                    flockingBrain.fitnessReward     -= 1f;
+                }
+                else
+                {
+                    flockingBrain.fitnessReward     += 2f;
+                    flockingBrain.fitnessMultiplier += 0.02f;
+                }
 
-        return behaviour;
-    }
+                // Update rotation from direction (for potential neighbor usage)
+                self.rotation = (float)Math.Atan2(steer.y, steer.x);
+            });
 
-    public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
-    {
-        //brain.ApplyFitness();
-        //flockingBrain.ApplyFitness();
-        return default;
-    }
-
-    public Vector2f AlignmentCalc(List<Scavenger> scavengers)
-    {
-
-        Vector2f avg = Vector2f.Zero;
-        foreach (Scavenger b in scavengers)
-        {
-            avg += b.dir * b.speed;
+            return behaviour;
         }
-        avg /= scavengers.Count;
-        avg = Vector2f.Normalize(avg);
-        return avg;
-    }
-
-    public Vector2f CohesionCalc(List<Scavenger> scavengers, Vector2f position, Herbivore herbivore, MKGrid grid)
-    {
-        // Si hay un herb cerca, usa la cohesión normal
-        bool hasCarcass = herbivore != null && (herbivore.lives <= 0 || herbivore.CanBeEaten());
-        if (hasCarcass)
-        {
-            Vector2f avg = Vector2f.Zero;
-            foreach (Scavenger b in scavengers)
-            {
-                avg += b.position;
-            }
-            avg /= scavengers.Count;
-            avg = (avg - position);
-            avg = Vector2f.Normalize(avg);
-            return avg;
-        }
-        else
-        {
-            // Usa el centro del mapa como centro de cohesion
-            var mapCenter = new Vector2f(grid.gridSize.x / 2f, grid.gridSize.y / 2f);
-            var toCenter = mapCenter - position;
-            return Vector2f.Normalize(toCenter);
-        }
-    }
-
-    public Vector2f SeparationCalc(List<Scavenger> scavengers)
-    {
-        Vector2f avg = Vector2f.Zero;
-        foreach (Scavenger b in scavengers)
-        {
-            avg += (b.position - position);
-        }
-        avg /= scavengers.Count;
-        avg *= -1;
-        avg = Vector2f.Normalize(avg);
-        return avg;
-    }
-    protected float GetDistanceFrom(List<Vector2f> enemies)
-    {
-        float distance = float.MaxValue;
-        foreach (var enemy in enemies)
-        {
-            float newDistance = Vector2f.Distance(position, enemy);
-            if (distance > newDistance)
-            {
-                distance = newDistance;
-            }
-        }
-
-        return distance;
-    }
-
-    private static float Clamp(float value, float min, float max)
-    {
-        if (value < min) return min;
-        if (value > max) return max;
-        return value;
     }
 }
+
