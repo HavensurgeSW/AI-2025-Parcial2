@@ -289,8 +289,6 @@ namespace IA_Library_MK2
         {
             int count = 0;
             float totalFitness = 0f;
-            int totalKills = 0; // ADDED
-
             
             foreach (Carnivore current in carnivores)
             {
@@ -299,7 +297,7 @@ namespace IA_Library_MK2
                 if (current.hasEaten || current.eatenCount > 0)
                 {
                     count++;
-                    totalKills += current.killsCount; // ADDED
+
                 }
                 else
                 {
@@ -313,8 +311,6 @@ namespace IA_Library_MK2
             bool isGenerationDead = (count <= 1);
             averageCarnFitness = carnivores.Count == 0 ? 0f : totalFitness / carnivores.Count;
 
-            carnivoreKills = totalKills;          // ADDED
-            UnityEngine.Debug.Log("Carn kills: "+carnivoreKills);
   
             EpochSingleCarnivores(carnStateBrain, isGenerationDead, carnStateBrainData);
             EpochSingleCarnivores(carnMoveBrain, isGenerationDead, carnMoveBrainData);

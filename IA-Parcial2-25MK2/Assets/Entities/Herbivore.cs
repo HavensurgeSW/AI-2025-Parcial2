@@ -35,9 +35,7 @@ namespace IA_Library_MK2.Entities
         public int eatingCounter = 0;
         public Plant currentPlantBeingEaten = null;
 
-        // ensure damage accounting is atomic and counted once
         private readonly object damageLock = new object();
-        private bool killCredited = false;
 
         public Herbivore() : base()
         {
@@ -219,7 +217,6 @@ namespace IA_Library_MK2.Entities
 
             canBeEatenByCarn = false;
             canBeEatenByScav = false;
-            killCredited = false; // reset
 
             movedAfterEatingRewarded = false;
             canRepoduce = false;
@@ -244,23 +241,10 @@ namespace IA_Library_MK2.Entities
                 {
                     canBeEatenByCarn = true;
                     canBeEatenByScav = true;
-                    killCredited = false; // allow one credit
                     fsm.ForcedState(States.Dead);
                     return true;
                 }
                 return false;
-            }
-        }
-
-        // allow one-time kill credit from carnivore side
-        public bool TryCreditKill()
-        {
-            lock (damageLock)
-            {
-                if (lives > 0) return false;        // not dead, no credit
-                if (killCredited) return false;     // already credited
-                killCredited = true;
-                return true;
             }
         }
 
