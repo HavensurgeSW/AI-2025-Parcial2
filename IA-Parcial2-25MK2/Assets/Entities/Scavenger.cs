@@ -122,7 +122,7 @@ namespace IA_Library_MK2.Entities
         public override void SettingBrainUpdate(float deltaTime)
         {
             this.deltaTime = deltaTime;
-            nearFoodPos = GetNearestFoodPosition();
+            nearFoodPos = SM.GetNearestCarcass(position);
 
             if (stateBrain != null)
             {
@@ -332,15 +332,34 @@ namespace IA_Library_MK2.Entities
                     if (separation != Vector2f.Zero) separation = Vector2f.Normalize(separation);
                 }
 
+                // Compute neighbour centroid as default cohesion target
+                Vector2f cohVec = Vector2f.Zero;
+                if (nCount > 0)
+                {
+                    Vector2f centroid = cohesion / nCount;   // cohesion currently stores sum(worldPos)
+                    cohVec = centroid - worldPos;            // vector toward centroid
+                    if (cohVec != Vector2f.Zero) cohVec = Vector2f.Normalize(cohVec);
+                }
+
+                // If a carcass is available, override cohesion to point to it
+                // Simulation.GetNearestCarcass() returns 'position' when none exists (safeguard).
+                // Use that to detect availability.
+                bool carcassAvailable = !(nearFoodPos.x == self.position.x && nearFoodPos.y == self.position.y);
+                if (carcassAvailable)
+                {
+                    Vector2f carcassDir = new Vector2f(nearFoodPos.x - worldPos.x, nearFoodPos.y - worldPos.y);
+                    if (carcassDir != Vector2f.Zero) cohVec = Vector2f.Normalize(carcassDir);
+                }
+
                 float wAlign = outputs.Length > 0 ? outputs[0] : 0f;
                 float wCoh   = outputs.Length > 1 ? outputs[1] : 0f;
                 float wSep   = outputs.Length > 2 ? outputs[2] : 0f;
                 float wFwd   = outputs.Length > 3 ? outputs[3] : 1f;
 
-                // Base flocking steer. Ensure separation has a minimum influence
+                // Base flocking steer: use cohVec instead of previous 'cohesion' normalization
                 Vector2f steer = alignment * wAlign
-                               + cohesion  * wCoh
-                               + separation * (0.75f + Math.Max(0f, wSep)) // guaranteed separation
+                               + cohVec    * wCoh
+                               + separation * (0.75f + Math.Max(0f, wSep))
                                + forward   * wFwd;
 
                 // Strong, non-negotiable push when too close
@@ -353,8 +372,30 @@ namespace IA_Library_MK2.Entities
                     steer += Vector2f.Normalize(nearestDiff) * 0.5f;   // gentle push
                 }
 
-                // Optional turning decision (outputs[4]) remains unchanged
+                // Continuous turn using a single 0..1 output:
+                //  - 0.5 = straight
+                //  - (0.5,1] = turn right strength
+                //  - [0,0.5) = turn left strength
+                if (outputs.Length > 4 && forward != Vector2f.Zero)
+                {
+                    float turn01 = Math.Clamp(outputs[4], 0f, 1f); // NN output in [0..1]
+                    float rightAmt = Math.Max(0f, (turn01 - 0.5f) * 2f); // 0..1
+                    float leftAmt  = Math.Max(0f, (0.5f - turn01) * 2f); // 0..1
 
+                    // Small deadzone to reduce micro-oscillation near straight
+                    const float deadZone = 0.05f;
+                    if (rightAmt < deadZone) rightAmt = 0f; else rightAmt = (rightAmt - deadZone) / (1f - deadZone);
+                    if (leftAmt  < deadZone) leftAmt  = 0f; else leftAmt  = (leftAmt  - deadZone) / (1f - deadZone);
+
+                    // Optional gain to tame turning intensity
+                    const float turnGain = 0.75f;
+
+                    Vector2f left  = new Vector2f(-forward.y,  forward.x);
+                    Vector2f right = new Vector2f( forward.y, -forward.x);
+
+                    steer += right * (rightAmt * turnGain);
+                    steer += left  * (leftAmt  * turnGain);
+                }
                 if (steer != Vector2f.Zero)
                     steer = Vector2f.Normalize(steer);
 
@@ -382,22 +423,22 @@ namespace IA_Library_MK2.Entities
                     stateBrain.fitnessReward += 1f;
 
                     // After 20 turns near carcass allow eating (once per carcass)
-                    if (proximityTurns >= 20 && !hasEaten)
+                    if (proximityTurns >= 20 && self.currentFood < self.maxFood)
                     {
+                        UnityEngine.Debug.Log($"Scavenger at {self.position.x},{self.position.y} eating carcass at {nearFoodPos.x},{nearFoodPos.y}");
                         currentFood++;
                         setEatingCounter?.Invoke(currentFood);
-                        self.SetEatState(true);
+                        // do not permanently block further eating
+                        self.SetEatState(currentFood >= self.maxFood);
                         self.canRepoduce = true;
                         stateBrain.fitnessReward += 50f;
                         stateBrain.fitnessMultiplier += 0.25f;
-                        // reset proximity so additional carcasses require time again
                         proximityTurns = 0;
                     }
 
-                    // Carcass disappears after 30 presence turns
                     if (carcassPresenceTurns >= 30)
                     {
-                        // Small final reward for fully consuming/clearing
+                       
                         stateBrain.fitnessReward += 10f;
                         carcassPresenceTurns = 0;
                     }
@@ -408,6 +449,10 @@ namespace IA_Library_MK2.Entities
                     if (proximityTurns > 0)
                         stateBrain.fitnessMultiplier -= 0.05f;
                     proximityTurns = 0;
+
+                   // if you prefer the hasEaten gate, reset it once the agent leaves the carcass zone
+                   if (hasEaten && self.currentFood < self.maxFood)
+                       self.SetEatState(false);
                 }
 
                 // ----------------------------
@@ -433,7 +478,6 @@ namespace IA_Library_MK2.Entities
                     flockingBrain.fitnessMultiplier += 0.02f;
                 }
 
-                // Update rotation from direction (for potential neighbor usage)
                 self.rotation = (float)Math.Atan2(steer.y, steer.x);
             });
 

@@ -246,43 +246,96 @@ namespace IA_Library_MK2
 
         private void EpochHerbivores()
         {
-            int count = 0;
+
+            var regenIndices = new List<int>();
             float totalFitness = 0f;
 
-            foreach (Herbivore current in herbivores)
+            for (int i = 0; i < herbivores.Count; i++)
             {
-                current.ApplyFitness();
+                var h = herbivores[i];
+                h.ApplyFitness();
 
-                if (current.hasEaten)
+                totalFitness += (h.moveFoodBrain?.fitness ?? 0f)
+                              + (h.eatBrain?.fitness ?? 0f)
+                              + (h.moveToEscapeBrain?.fitness ?? 0f)
+                              + (h.stateBrain?.fitness ?? 0f);
+
+
+                if (h.hasEaten || h.lives > 0)
                 {
-                    count++;
-                    totalFitness += current.moveFoodBrain.fitness;
+                    regenIndices.Add(i);
                 }
-                else                {
+                else
+                {
+                    h.moveFoodBrain.fitness = 0f;
+                    h.eatBrain.fitness = 0f;
+                    h.moveToEscapeBrain.fitness = 0f;
+                    h.stateBrain.fitness = 0f;
 
-                    current.moveFoodBrain.fitness = 0f;
-                    current.eatBrain.fitness = 0f;
-                    current.moveToEscapeBrain.fitness = 0f;
-                    current.stateBrain.fitness = 0f;
-
-                    current.moveFoodBrain.fitnessReward = 0f;
-                    current.eatBrain.fitnessReward = 0f;
-                    current.moveToEscapeBrain.fitnessReward = 0f;
-                    current.stateBrain.fitnessReward = 0f;                   
+                    h.moveFoodBrain.fitnessReward = 0f;
+                    h.eatBrain.fitnessReward = 0f;
+                    h.moveToEscapeBrain.fitnessReward = 0f;
+                    h.stateBrain.fitnessReward = 0f;
                 }
             }
 
-            survivingHerbs = count;
-            UnityEngine.Debug.Log("Herb eats: " + survivingHerbs);
+            survivingHerbs = regenIndices.Count;
+            UnityEngine.Debug.Log("Herb regen (eat or survive): " + survivingHerbs);
 
-            bool isGenerationDead = (count <= 1);
-            // Average among eaters only (if you need global average keep herbivores.Count).
-            averageHerbFitness = count < 1 ? 0f : totalFitness / count;
+            averageHerbFitness = herbivores.Count < 1 ? 0f : totalFitness / herbivores.Count;
 
-            EpochSingle(herbStateBrain, isGenerationDead, herbStateBrainData);
-            EpochSingle(herbMoveBrain, isGenerationDead, herbMoveBrainData);
-            EpochSingle(herbEatBrain, isGenerationDead, herbEatBrainData);
-            EpochSingle(herbEscapeBrain, isGenerationDead, herbEscapeBrainData);
+            bool isGenerationDead = (survivingHerbs <= 1);
+
+            void EpochFromRegen(List<NeuralNetwork> brains, NeuralData data)
+            {
+                if (brains == null || brains.Count == 0) return;
+
+                if (isGenerationDead || regenIndices.Count <= 1)
+                {
+                    EpochSingle(brains, true, data);
+                    return;
+                }
+
+                var allGenomes = GeneticAlgorithm.GetGenomes(brains);
+                var subset = new Genome[regenIndices.Count];
+                for (int ri = 0; ri < regenIndices.Count; ri++)
+                    subset[ri] = allGenomes[regenIndices[ri]];
+
+                GeneticAlgorithm ga = (data != null)
+                    ? new GeneticAlgorithm(data.eliteCount, data.mutationChance, data.mutationRate)
+                    : GenAl;
+
+                Genome[] offspringSubset = ga.Epoch(subset);
+                if (data != null) data.lastGenome = offspringSubset;
+
+                // Expand offspring to full population by cycling through the subset
+                var expanded = new Genome[brains.Count];
+                int k = 0;
+                for (int i = 0; i < expanded.Length; i++)
+                {
+                    expanded[i] = offspringSubset[k];
+                    k = (k + 1) % offspringSubset.Length;
+                }
+
+                for (int i = 0; i < brains.Count && i < expanded.Length; i++)
+                {
+                    brains[i].SetWeights(expanded[i].genome);
+                    if (i < herbivores.Count)
+                        herbivores[i].SetBrain(expanded[i], brains[i]);
+                }
+            }
+
+            EpochFromRegen(herbStateBrain, herbStateBrainData);
+            EpochFromRegen(herbMoveBrain, herbMoveBrainData);
+            EpochFromRegen(herbEatBrain, herbEatBrainData);
+            EpochFromRegen(herbEscapeBrain, herbEscapeBrainData);
+
+            foreach (KeyValuePair<uint, NeuralNetwork> e in entities)
+            {
+                ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
+                ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
+                ECSManager.GetComponent<OutputLayerComponent>(e.Key).layer = e.Value.GetOutputLayer();
+            }
         }
 
         private void EpochCarnivores()

@@ -1210,7 +1210,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   gridSize: {x: 50, y: 50}
   cellSize: 1
-  maxTurnsPerGen: 200
+  maxTurnsPerGen: 70
   cube: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
   sphere: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
   capsule: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
