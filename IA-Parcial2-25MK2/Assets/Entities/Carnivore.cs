@@ -24,7 +24,7 @@ public class Carnivore : AI_Agent
     public int eatTurnsRemaining = 0;
     public int maxEating = 1;
     public int eatenCount = 0;
-    public int killsCount = 0; // only incremented on lethal blow now
+    public int killsCount = 0; 
 
     public Carnivore(Simulation sm, MKGrid grid, NeuralNetwork stateBrain, NeuralNetwork moveBrain, NeuralNetwork eatBrain) : base(sm, grid, stateBrain)
     {
@@ -153,7 +153,7 @@ public class Carnivore : AI_Agent
 
     public override void SetEatState(bool state)
     {
-        // no-op
+        
     }
 
     public override void SettingBrainUpdate(float deltaTime)
@@ -258,6 +258,9 @@ public class CarnMoveState : State
                 return;
             }
 
+            if (previousDistance == float.PositiveInfinity)
+                previousDistance = MKMath.GetLinearDistanceFrom(position, nearHerbPos);
+
             int movementPerTurn = 0;
             if (outputs != null && outputs.Length > 0)
             {
@@ -293,32 +296,35 @@ public class CarnMoveState : State
                 newPos.y = MKMath.Clamp(newPos.y, minY, maxY);
 
                 onMove?.Invoke(dir);
+                position = newPos;
 
                 if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
                     (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
                 {
-                    brain.fitnessReward -= 10.0f;
-                    brain.fitnessMultiplier -= 0.5f;
+   
+                    brain.fitnessReward -= 20.0f;
+                    brain.fitnessMultiplier -= 0.1f;
+                    if (brain.fitnessMultiplier < 0f) brain.fitnessMultiplier = 0f;
                     break;
                 }
 
                 float distanceFromHerb = MKMath.GetLinearDistanceFrom(newPos, nearHerbPos);
                 float delta = previousDistance - distanceFromHerb;
 
-                if (previousDistance == float.PositiveInfinity)
-                    previousDistance = MKMath.GetLinearDistanceFrom(position, nearHerbPos);
-
-                brain.fitnessReward += delta * 5f;
-
-                if (Math.Abs(delta) < 0.001f)
-                    brain.fitnessReward -= 0.5f;
-
-                int remainingDx = Math.Abs(nearHerbPos.x - newPos.x);
-                int remainingDy = Math.Abs(nearHerbPos.y - newPos.y);
-                if (remainingDx > 0 && dir.x == 0) brain.fitnessReward -= 0.5f;
-                if (remainingDy > 0 && dir.y == 0) brain.fitnessReward -= 0.3f;
+                if (delta > 0f)
+                {
+                    brain.fitnessReward += 10.0f;
+                    brain.fitnessMultiplier += 0.10f;
+                }
+                else if (delta < 0f)
+                {
+                    brain.fitnessMultiplier -= 0.05f;
+                    if (brain.fitnessMultiplier < 0f) brain.fitnessMultiplier = 0f;
+                }
 
                 previousDistance = distanceFromHerb;
+
+                
             }
         });
         return behaviour;

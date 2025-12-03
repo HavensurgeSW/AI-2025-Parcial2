@@ -217,7 +217,6 @@ namespace IA_Library_MK2.Entities
 
         public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
         {
-            UnityEngine.Debug.Log("Entering Escape State");
             brain = parameters[0] as NeuralNetwork;
             Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
 

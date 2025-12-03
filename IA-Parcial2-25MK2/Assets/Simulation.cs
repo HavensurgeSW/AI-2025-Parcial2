@@ -9,7 +9,6 @@ using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
 using MKUtil;
 
-
 namespace IA_Library_MK2
 {
     public class Simulation
@@ -41,7 +40,8 @@ namespace IA_Library_MK2
         {
             get { return currentGeneration <= herbivoreMovementFreezeUntilGen; }
         }
-
+        // Toggle: when true, epoch whole agents (compound genomes). When false, epoch per-brain lists.
+        public bool EpochPerEntity { get; set; } = true;
         //Herbivore stuff
         List<BrainModel> herbModel = new List<BrainModel>();
         public List<Herbivore> herbivores = new List<Herbivore>();
@@ -186,11 +186,272 @@ namespace IA_Library_MK2
                     DNA.generationCount = currentGeneration;
             }
 
-            EpochHerbivores();
-            EpochCarnivores();
-            EpochScavengers();
+            if (EpochPerEntity)
+            {
+                EpochSpeciesAgentsHerbivores();
+                EpochSpeciesAgentsCarnivores();
+                EpochSpeciesAgentsScavengers();
+            }
+            else
+            {
+                EpochHerbivores();
+                EpochCarnivores();
+                EpochScavengers();
+            }
         }
 
+        private void EpochSpeciesAgentsHerbivores()
+        {
+            if (herbivores == null || herbivores.Count == 0) return;
+
+            List<AgentGenome> agents = new List<AgentGenome>(herbivores.Count);
+            List<int> survivorIndices = new List<int>();
+            float totalFitness = 0f;
+
+            for (int i = 0; i < herbivores.Count; i++)
+            {
+                Herbivore h = herbivores[i];
+                h.ApplyFitness();
+                
+                float f =
+                    (h.stateBrain?.fitness ?? 0f) +
+                    (h.moveFoodBrain?.fitness ?? 0f) +
+                    (h.eatBrain?.fitness ?? 0f) +
+                    (h.moveToEscapeBrain?.fitness ?? 0f);
+
+                // Make eating overwhelmingly decisive
+                if (h.hasEaten)
+                    f += 1000f; // was 50f
+                if (h.lives > 0)
+                    f += 25f;   // keep survival modest
+
+                totalFitness += f;
+
+                var flat = AgentGenome.ConcatWeights(h.stateBrain, h.moveFoodBrain, h.eatBrain, h.moveToEscapeBrain);
+                var ag = new AgentGenome(AgentGenome.Species.Herbivore, i, flat);
+                ag.Segments.AddRange(AgentGenome.DescribeSegments(h.stateBrain, h.moveFoodBrain, h.eatBrain, h.moveToEscapeBrain));
+                ag.Fitness = f;
+                ag.Compound.fitness = f;
+                agents.Add(ag);
+
+                if (h.hasEaten || h.lives > 0)
+                    survivorIndices.Add(i);
+                else
+                {
+                    // reset per-brain fitness to avoid bias next epoch
+                    h.stateBrain.fitness = h.stateBrain.fitnessReward = 0f; h.stateBrain.fitnessMultiplier = 1f;
+                    h.moveFoodBrain.fitness = h.moveFoodBrain.fitnessReward = 0f; h.moveFoodBrain.fitnessMultiplier = 1f;
+                    h.eatBrain.fitness = h.eatBrain.fitnessReward = 0f; h.eatBrain.fitnessMultiplier = 1f;
+                    h.moveToEscapeBrain.fitness = h.moveToEscapeBrain.fitnessReward = 0f; h.moveToEscapeBrain.fitnessMultiplier = 1f;
+                }
+            }
+
+            survivingHerbs = survivorIndices.Count;
+            averageHerbFitness = herbivores.Count < 1 ? 0f : totalFitness / herbivores.Count;
+
+            bool extinct = (survivorIndices.Count <= 1);
+
+            // Choose GA params from NeuralData baseline (use state brain data as anchor)
+            var nd = herbStateBrainData;
+            int elite = nd != null ? nd.eliteCount : 6;
+            float mutChance = nd != null ? nd.mutationChance : 0.1f;
+            float mutRate = nd != null ? nd.mutationRate : 0.5f;
+            if (extinct)
+            {
+                mutChance = Math.Min(1f, mutChance * 2f + 0.1f);
+                mutRate = Math.Min(1f, mutRate * 2f + 0.1f);
+            }
+
+            var ga = new GeneticAlgorithm(elite, mutChance, mutRate);
+
+            // Survivor subset selection: if not extinct and >1, restrict to survivors
+            Genome[] parentGenomes;
+            if (!extinct && survivorIndices.Count > 1)
+            {
+                parentGenomes = new Genome[survivorIndices.Count];
+                for (int j = 0; j < survivorIndices.Count; j++)
+                    parentGenomes[j] = agents[survivorIndices[j]].Compound;
+            }
+            else
+            {
+                parentGenomes = agents.Select(a => a.Compound).ToArray();
+            }
+
+            var offspringSubset = ga.Epoch(parentGenomes);
+
+            // Expand offspring to full population by cycling over subset
+            var expanded = new Genome[agents.Count];
+            int k = 0;
+            for (int i = 0; i < expanded.Length; i++)
+            {
+                expanded[i] = offspringSubset[k];
+                k = (k + 1) % offspringSubset.Length;
+            }
+
+            // Apply atomically to all brains of each agent
+            for (int i = 0; i < agents.Count; i++)
+            {
+                agents[i].Compound = expanded[i];
+                agents[i].ApplyToBrains();
+
+                // Wire Genome references back to agent per brain for traceability
+                var h = herbivores[i];
+                if (herbStateBrainData != null) herbStateBrainData.lastGenome = expanded;
+                if (herbMoveBrainData != null) herbMoveBrainData.lastGenome = expanded;
+                if (herbEatBrainData != null) herbEatBrainData.lastGenome = expanded;
+                if (herbEscapeBrainData != null) herbEscapeBrainData.lastGenome = expanded;
+
+  
+                h.SetBrain(expanded[i], h.stateBrain);
+                h.SetBrain(expanded[i], h.moveFoodBrain);
+                h.SetBrain(expanded[i], h.eatBrain);
+                h.SetBrain(expanded[i], h.moveToEscapeBrain);
+            }
+
+            foreach (var e in entities)
+            {
+                ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
+                ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
+                ECSManager.GetComponent<OutputLayerComponent>(e.Key).layer = e.Value.GetOutputLayer();
+            }
+        }
+
+        private void EpochSpeciesAgentsCarnivores()
+        {
+            if (carnivores == null || carnivores.Count == 0) return;
+
+            var agents = new List<AgentGenome>(carnivores.Count);
+            int survivorCount = 0;
+            float totalFitness = 0f;
+
+            for (int i = 0; i < carnivores.Count; i++)
+            {
+                var c = carnivores[i];
+                c.ApplyFitness();
+
+                float f =
+                    (c.stateBrain?.fitness ?? 0f) +
+                    (c.moveBrain?.fitness ?? 0f) +
+                    (c.eatBrain?.fitness ?? 0f);
+
+                // Bonuses: kills and eatenCount
+                f += c.killsCount * 40f;
+                f += c.eatenCount * 60f;
+                if (c.hasEaten || c.eatenCount > 0) survivorCount++;
+
+                totalFitness += f;
+
+                var flat = AgentGenome.ConcatWeights(c.stateBrain, c.moveBrain, c.eatBrain);
+                var ag = new AgentGenome(AgentGenome.Species.Carnivore, i, flat);
+                ag.Segments.AddRange(AgentGenome.DescribeSegments(c.stateBrain, c.moveBrain, c.eatBrain));
+                ag.Fitness = f;
+                ag.Compound.fitness = f;
+                agents.Add(ag);
+
+                if (!(c.hasEaten || c.eatenCount > 0))
+                {
+                    c.moveBrain.fitness = c.moveBrain.fitnessReward = 0f; c.moveBrain.fitnessMultiplier = 1f;
+                    c.eatBrain.fitness = c.eatBrain.fitnessReward = 0f; c.eatBrain.fitnessMultiplier = 1f;
+                    c.stateBrain.fitness = c.stateBrain.fitnessReward = 0f; c.stateBrain.fitnessMultiplier = 1f;
+                }
+            }
+
+            averageCarnFitness = carnivores.Count == 0 ? 0f : totalFitness / carnivores.Count;
+            bool extinct = (survivorCount <= 1);
+
+            var nd = carnStateBrainData;
+            int elite = nd != null ? nd.eliteCount : 6;
+            float mutChance = nd != null ? nd.mutationChance : 0.1f;
+            float mutRate = nd != null ? nd.mutationRate : 0.5f;
+            if (extinct)
+            {
+                SaveContigencyData(currentGeneration);
+                mutChance = Math.Min(1f, mutChance * 2f + 0.1f);
+                mutRate = Math.Min(1f, mutRate * 2f + 0.1f);
+            }
+
+            var ga = new GeneticAlgorithm(elite, mutChance, mutRate);
+            var parents = agents.Select(a => a.Compound).ToArray();
+            var offspring = ga.Epoch(parents);
+
+            for (int i = 0; i < agents.Count && i < offspring.Length; i++)
+            {
+                agents[i].Compound = offspring[i];
+                agents[i].ApplyToBrains();
+
+                if (carnStateBrainData != null) carnStateBrainData.lastGenome = offspring;
+                if (carnMoveBrainData != null) carnMoveBrainData.lastGenome = offspring;
+                if (carnEatBrainData != null) carnEatBrainData.lastGenome = offspring;
+
+                var c = carnivores[i];
+                c.SetBrain(offspring[i], c.stateBrain);
+                c.SetBrain(offspring[i], c.moveBrain);
+                c.SetBrain(offspring[i], c.eatBrain);
+            }
+
+            foreach (var e in entities)
+            {
+                ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
+                ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
+                ECSManager.GetComponent<OutputLayerComponent>(e.Key).layer = e.Value.GetOutputLayer();
+            }
+        }
+
+        private void EpochSpeciesAgentsScavengers()
+        {
+            if (scavengers == null || scavengers.Count == 0) return;
+
+            var agents = new List<AgentGenome>(scavengers.Count);
+            float totalFitness = 0f;
+
+            for (int i = 0; i < scavengers.Count; i++)
+            {
+                var s = scavengers[i];
+                s.ApplyFitness();
+
+                float f =
+                    (s.stateBrain?.fitness ?? 0f) +
+                    (s.flockingBrain?.fitness ?? 0f);
+
+                totalFitness += f;
+
+                var flat = AgentGenome.ConcatWeights(s.stateBrain, s.flockingBrain);
+                var ag = new AgentGenome(AgentGenome.Species.Scavenger, i, flat);
+                ag.Segments.AddRange(AgentGenome.DescribeSegments(s.stateBrain, s.flockingBrain));
+                ag.Fitness = f;
+                ag.Compound.fitness = f;
+                agents.Add(ag);
+            }
+
+            var nd = scavStateBrainData ?? scavFlockBrainData;
+            int elite = nd != null ? nd.eliteCount : 6;
+            float mutChance = nd != null ? nd.mutationChance : 0.1f;
+            float mutRate = nd != null ? nd.mutationRate : 0.5f;
+
+            var ga = new GeneticAlgorithm(elite, mutChance, mutRate);
+            var parents = agents.Select(a => a.Compound).ToArray();
+            var offspring = ga.Epoch(parents);
+
+            for (int i = 0; i < agents.Count && i < offspring.Length; i++)
+            {
+                agents[i].Compound = offspring[i];
+                agents[i].ApplyToBrains();
+
+                if (scavStateBrainData != null) scavStateBrainData.lastGenome = offspring;
+                if (scavFlockBrainData != null) scavFlockBrainData.lastGenome = offspring;
+
+                var s = scavengers[i];
+                s.SetBrain(offspring[i], s.stateBrain);
+                s.SetBrain(offspring[i], s.flockingBrain);
+            }
+
+            foreach (var e in entities)
+            {
+                ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
+                ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
+                ECSManager.GetComponent<OutputLayerComponent>(e.Key).layer = e.Value.GetOutputLayer();
+            }
+        }
 
         void NewGeneration()
         {
