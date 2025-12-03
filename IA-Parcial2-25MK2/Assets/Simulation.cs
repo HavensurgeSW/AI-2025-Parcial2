@@ -8,6 +8,7 @@ using IA_Library_MK2.Entities;
 using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
 using MKUtil;
+using UnityEngine;
 
 namespace IA_Library_MK2
 {
@@ -221,7 +222,7 @@ namespace IA_Library_MK2
 
                 // Make eating overwhelmingly decisive
                 if (h.hasEaten)
-                    f += 1000f; // was 50f
+                    f += 2000f; // was 50f
                 if (h.lives > 0)
                     f += 25f;   // keep survival modest
 
@@ -279,7 +280,6 @@ namespace IA_Library_MK2
 
             var offspringSubset = ga.Epoch(parentGenomes);
 
-            // Expand offspring to full population by cycling over subset
             var expanded = new Genome[agents.Count];
             int k = 0;
             for (int i = 0; i < expanded.Length; i++)
@@ -1167,92 +1167,16 @@ namespace IA_Library_MK2
         // -----------------------
         // Save helpers
         // -----------------------
-        public void SaveSimulationData(int generation)
+        private static string GetSaveRoot()
         {
-            if (epochData == null || epochData.Count == 0) return;
-
-            try
-            {
-                // Use application's executable directory for saves and ToLoad folder at same level.
-                string appBase = AppDomain.CurrentDomain.BaseDirectory;
-                string savesDir = Path.Combine(appBase, "saves");
-                string toLoadDir = Path.Combine(appBase, "ToLoad");
-
-                // Ensure both folders exist (ToLoad created so user can drop files there; they can also manually place files)
-                Directory.CreateDirectory(savesDir);
-                Directory.CreateDirectory(toLoadDir);
-
-                for (int i = 0; i < epochData.Count; i++)
-                {
-                    var nd = epochData[i];
-                    if (nd == null) continue;
-
-                    var data = SaveSystem.FromNeuralData(nd);
-                    if (data == null) continue;
-
-                    string role = GetRoleName(nd);
-                    string fileName = $"brain_{role}_gen{generation}_idx{i}.json";
-                    string path = Path.Combine(savesDir, fileName);
-
-
-                    SaveSystem.SaveBrain(path, data, prettyPrint: true);
-
-                }
-            }
-            catch (Exception ex)
-            {
-               
-            }
+#if UNITY_EDITOR
+            // Editor: persist under Unity's persistent data path
+            return Application.persistentDataPath;
+#else
+            // Player build: keep using the executable directory
+            return AppDomain.CurrentDomain.BaseDirectory;
+#endif
         }
-
-        public void SaveContigencyData(int generation)
-        {
-            if (epochData == null || epochData.Count == 0) return;
-
-            try
-            {
-                string appBase = AppDomain.CurrentDomain.BaseDirectory;
-                string contingencyDir = Path.Combine(appBase, "Contigency");
-
-                Directory.CreateDirectory(contingencyDir);
-
-                var existingFiles = Directory.GetFiles(contingencyDir, "*", SearchOption.TopDirectoryOnly);
-                foreach (var f in existingFiles)
-                {
-                    try
-                    {
-                        File.Delete(f);
-                    }
-                    catch { 
-                        
-                    }
-                }
-
-                // Save one file per NeuralData role. Filename does NOT include generation/index so it stays a single copy.
-                for (int i = 0; i < epochData.Count; i++)
-                {
-                    var nd = epochData[i];
-                    if (nd == null) continue;
-
-                    var data = SaveSystem.FromNeuralData(nd);
-                    if (data == null) continue;
-
-                    string role = GetRoleName(nd);
-                    // single copy per role: same filename every time
-                    string fileName = $"brain_{role}.json";
-                    string path = Path.Combine(contingencyDir, fileName);
-
-
-                    SaveSystem.SaveBrain(path, data, prettyPrint: true);
-
-                }
-            }
-            catch (Exception ex)
-            {
-               
-            }
-        }
-
         private string GetRoleName(NeuralData nd)
         {
             if (nd == null) return "unknown";
@@ -1269,42 +1193,113 @@ namespace IA_Library_MK2
         }
 
 
-        public bool LoadSimulationData(int generation)
+        public void SaveSimulationData(int generation)
         {
+            if (epochData == null || epochData.Count == 0) return;
+
+            try
+            {
+                string root = GetSaveRoot();
+                string savesDir = Path.Combine(root, "saves");
+                string toLoadDir = Path.Combine(root, "ToLoad");
+
+                Directory.CreateDirectory(savesDir);
+                Directory.CreateDirectory(toLoadDir);
+
+                for (int i = 0; i < epochData.Count; i++)
+                {
+                    var nd = epochData[i];
+                    if (nd == null) continue;
+
+                    var data = SaveSystem.FromNeuralData(nd);
+                    if (data == null) continue;
+
+                    string role = GetRoleName(nd);
+                    string fileName = $"brain_{role}_gen{generation}_idx{i}.json";
+                    string path = Path.Combine(savesDir, fileName);
+
+                    SaveSystem.SaveBrain(path, data, prettyPrint: true);
+                }
+            }
+            catch (Exception)
+            {
+                // swallow to avoid crashing simulation on IO errors
+            }
+        }
+
+        public void SaveContigencyData(int generation)
+        {
+            if (epochData == null || epochData.Count == 0) return;
+
+            try
+            {
+                string root = GetSaveRoot();
+                string contingencyDir = Path.Combine(root, "Contigency");
+
+                Directory.CreateDirectory(contingencyDir);
+
+                var existingFiles = Directory.GetFiles(contingencyDir, "*", SearchOption.TopDirectoryOnly);
+                foreach (var f in existingFiles)
+                {
+                    try { File.Delete(f); } catch { }
+                }
+
+                for (int i = 0; i < epochData.Count; i++)
+                {
+                    var nd = epochData[i];
+                    if (nd == null) continue;
+
+                    var data = SaveSystem.FromNeuralData(nd);
+                    if (data == null) continue;
+
+                    string role = GetRoleName(nd);
+                    string fileName = $"brain_{role}.json";
+                    string path = Path.Combine(contingencyDir, fileName);
+
+                    SaveSystem.SaveBrain(path, data, prettyPrint: true);
+                }
+            }
+            catch (Exception)
+            {
+                // swallow to avoid crashing simulation on IO errors
+            }
+        }
+
+        public bool LoadSimulationData()
+        {
+            currentGeneration = herbivoreFreezeGenerations + 1;
             bool appliedAny = false;
 
-            // Read from the App executable folder's ToLoad directory.
-            string appBase = AppDomain.CurrentDomain.BaseDirectory;
-            string toLoadDir = Path.Combine(appBase, "ToLoad");
+            string root = GetSaveRoot();
+            string toLoadDir = Path.Combine(root, "ToLoad");
 
             if (!Directory.Exists(toLoadDir))
-            {
                 return false;
-            }
 
-            // Match files saved by SaveSimulationData: brain_{role}_gen{generation}_idx{i}.json
-            var files = Directory.GetFiles(toLoadDir, $"*gen{generation}_*.json");
+
+            var files = Directory.GetFiles(toLoadDir, "brain_*.json", SearchOption.TopDirectoryOnly);
             foreach (var file in files)
             {
                 var bs = SaveSystem.LoadBrain(file);
                 if (bs == null) continue;
 
-                // Parse role from filename "brain_{role}_gen..."
+                // Parse role from filename "brain_{role}_..."
                 string fname = Path.GetFileName(file);
                 string role = "unknown";
                 int start = fname.IndexOf("brain_");
                 if (start >= 0)
                 {
                     start += "brain_".Length;
-                    int end = fname.IndexOf("_gen", start);
+                    // role ends at next '_' or end of string
+                    int endUnderscore = fname.IndexOf('_', start);
+                    int endDot = fname.IndexOf(".json", start, StringComparison.Ordinal);
+                    int end = (endUnderscore > start) ? endUnderscore : endDot;
                     if (end > start)
                         role = fname.Substring(start, end - start);
                 }
 
-                // Convert to NeuralData to pick up GA params and (optionally) brain structure
                 var loadedND = SaveSystem.ToNeuralData(bs);
 
-                // Reconstruct flattened weights array from LayerWeights (same logic used in SaveSystem.ToNeuralNetwork)
                 float[] flatWeights = null;
                 if (bs.LayerWeights != null && bs.LayerWeights.Count > 0)
                 {
@@ -1322,51 +1317,20 @@ namespace IA_Library_MK2
                     }
                 }
 
-                // Map role -> target list and NeuralData reference
                 List<NeuralNetwork> targetList = null;
                 NeuralData targetNd = null;
                 switch (role)
                 {
-                    case "herb_state":
-                        targetList = herbStateBrain;
-                        targetNd = herbStateBrainData;
-                        break;
-                    case "herb_move":
-                        targetList = herbMoveBrain;
-                        targetNd = herbMoveBrainData;
-                        break;
-                    case "herb_eat":
-                        targetList = herbEatBrain;
-                        targetNd = herbEatBrainData;
-                        break;
-                    case "herb_escape":
-                        targetList = herbEscapeBrain;
-                        targetNd = herbEscapeBrainData;
-                        break;
-                    case "carn_state":
-                        targetList = carnStateBrain;
-                        targetNd = carnStateBrainData;
-                        break;
-                    case "carn_move":
-                        targetList = carnMoveBrain;
-                        targetNd = carnMoveBrainData;
-                        break;
-                    case "carn_eat":
-                        targetList = carnEatBrain;
-                        targetNd = carnEatBrainData;
-                        break;
-                    case "scav_state":
-                        targetList = scavStateBrain;
-                        targetNd = scavStateBrainData;
-                        break;
-                    case "scav_flock":
-                        targetList = scavFlockBrain;
-                        targetNd = scavFlockBrainData;
-                        break;
-                    default:
-                        targetList = null;
-                        targetNd = null;
-                        break;
+                    case "herb_state": targetList = herbStateBrain; targetNd = herbStateBrainData; break;
+                    case "herb_move": targetList = herbMoveBrain; targetNd = herbMoveBrainData; break;
+                    case "herb_eat": targetList = herbEatBrain; targetNd = herbEatBrainData; break;
+                    case "herb_escape": targetList = herbEscapeBrain; targetNd = herbEscapeBrainData; break;
+                    case "carn_state": targetList = carnStateBrain; targetNd = carnStateBrainData; break;
+                    case "carn_move": targetList = carnMoveBrain; targetNd = carnMoveBrainData; break;
+                    case "carn_eat": targetList = carnEatBrain; targetNd = carnEatBrainData; break;
+                    case "scav_state": targetList = scavStateBrain; targetNd = scavStateBrainData; break;
+                    case "scav_flock": targetList = scavFlockBrain; targetNd = scavFlockBrainData; break;
+                    default: targetList = null; targetNd = null; break;
                 }
 
                 // Apply GA params to the NeuralData object if present
@@ -1382,15 +1346,14 @@ namespace IA_Library_MK2
                 if (targetList != null && flatWeights != null && flatWeights.Length > 0)
                 {
                     for (int i = 0; i < targetList.Count; i++)
-                    {                        
+                    {
                         targetList[i].SetWeights(flatWeights);
-                        // Optionally restore inputs/outputs arrays if present in file
                         if (bs.Inputs != null) targetList[i].inputs = (float[])bs.Inputs.Clone();
-                        if (bs.Outputs != null) targetList[i].outputs = (float[])bs.Outputs.Clone();                       
+                        if (bs.Outputs != null) targetList[i].outputs = (float[])bs.Outputs.Clone();
                     }
 
                     // Update ECS components for any entities that use these brains
-                    foreach (KeyValuePair<uint, NeuralNetwork> e in entities)
+                    foreach (var e in entities)
                     {
                         ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
                         ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
@@ -1401,10 +1364,9 @@ namespace IA_Library_MK2
                 }
                 else
                 {
-                    // If file contained only GA params and no explicit weights, log that the params were imported
+                    // If file contained only GA params and no explicit weights, mark as applied
                     if (targetNd != null)
                     {
-                        
                         appliedAny = true;
                     }
                 }

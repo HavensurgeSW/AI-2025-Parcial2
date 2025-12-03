@@ -57,7 +57,7 @@ public class GameManager : MonoBehaviour
 
         herbStateBrain = new BrainModel(7, new int[] { }, 3, herbBias, 0.5f);
         herbMoveBrain = new BrainModel(4, new int[] { 3, 3 }, 5, herbBias, herbP);
-        herbEatBrain = new BrainModel(5, new int[] { 1 }, 5, herbBias, herbP);
+        herbEatBrain = new BrainModel(5, new int[] {5,5 }, 5, herbBias, herbP);
         herbEscapeBrain = new BrainModel(4, new int[] { 3, 3 }, 5, herbBias, herbP);
 
         carnStateBrain = new BrainModel(5, new int[] { }, 2, carnBias, carnP);
@@ -65,7 +65,7 @@ public class GameManager : MonoBehaviour
         carnEatBrain = new BrainModel(5, new int[] { 2 }, 2, carnBias, carnP);
 
         scavStateBrain = new BrainModel(4, new int[] { }, 2, 0f, 1.0f);
-        scavFlockBrain = new BrainModel(8, new int[] { 8, 8 }, 6, 0.01f, 0.0f);
+        scavFlockBrain = new BrainModel(8, new int[] { 7, 6 }, 6, 0.01f, 0.0f);
 
         List<BrainModel> herbData = new List<BrainModel>();
         herbData.Add(herbStateBrain);
@@ -180,7 +180,7 @@ public class GameManager : MonoBehaviour
 
     public void LoadGeneration()
     {
-        simulation.LoadSimulationData(simulation.currentGeneration);
+        simulation.LoadSimulationData();
     }
 }
 
