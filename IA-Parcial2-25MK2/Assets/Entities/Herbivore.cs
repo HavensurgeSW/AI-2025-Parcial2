@@ -90,7 +90,7 @@ namespace IA_Library_MK2.Entities
                 onEnterParameters: () => new object[] { moveToEscapeBrain, SM },
                 onTickParameters: () => new object[] 
                 {
-                    moveToEscapeBrain.outputs, position, nearestEnemyPosition, onMove, onTransitionCriteriaMet
+                    moveToEscapeBrain.outputs, position, nearestEnemyPosition, onMove, onTransitionCriteriaMet, grid.gridSize
                 },
                 onExitParameters: () => new object[] { moveToEscapeBrain, SM }
             );

@@ -15,9 +15,9 @@ namespace IA_Library_MK2
     public class Simulation
     {
         public MKGrid grid;
-        GeneticAlgorithm GenAl =  new GeneticAlgorithm(2, 0.1f, 0.5f);
+        GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
         int maxHerbivores = 40;
-        int maxCarnCount = 40;
+        int maxCarnCount = 20;
         int maxScavengers = 10;
         int maxPlants;
 
@@ -35,7 +35,7 @@ namespace IA_Library_MK2
         private Dictionary<uint, NeuralNetwork> entities = new Dictionary<uint, NeuralNetwork>();
 
         // Freeze herbivore movement support
-        private readonly int herbivoreFreezeGenerations = 20; // freeze duration
+        private readonly int herbivoreFreezeGenerations = 10; // freeze duration
         private int herbivoreMovementFreezeUntilGen;          
         public bool IsHerbivoreMovementFrozen
         {
@@ -209,7 +209,7 @@ namespace IA_Library_MK2
             int worldWidth = Math.Max(1, (int)(grid.gridSize.x * grid.cellSize));
             int worldHeight = Math.Max(1, (int)(grid.gridSize.y * grid.cellSize));
 
-            // Herbivores: 0..25% Y band
+
             int bottomMaxY = Math.Max(0, (int)(worldHeight / 4f) - 1);
             for (int i = 0; i < herbivores.Count; i++)
             {
@@ -220,7 +220,7 @@ namespace IA_Library_MK2
                 herb.position.y = spawn.y;
             }
 
-            // Carnivores: 75..100% Y band
+
             int topMinY = Math.Max(0, (int)((worldHeight * 3f) / 4f));
             for (int i = 0; i < carnivores.Count; i++)
             {
@@ -231,7 +231,6 @@ namespace IA_Library_MK2
                 carn.position.y = spawn.y;
             }
 
-            // Scavengers: anywhere
             for (int i = 0; i < scavengers.Count; i++)
             {
                 var s = scavengers[i];
@@ -239,8 +238,7 @@ namespace IA_Library_MK2
                 var spawn = RandomizePositionBetween(new MKUtil.Vector2(0, 0), new MKUtil.Vector2(worldWidth - 1, worldHeight - 1));
                 s.position.x = spawn.x;
                 s.position.y = spawn.y;
-                // Optionally keep worldPos in sync if used for flocking visuals/logic:
-                // s.worldPos = new Vector2f(spawn.x, spawn.y);
+
             }
         }
 
@@ -261,7 +259,7 @@ namespace IA_Library_MK2
                               + (h.stateBrain?.fitness ?? 0f);
 
 
-                if (h.hasEaten || h.lives > 0)
+                if (h.hasEaten|| (h.lives>0)) //|| h.lives > 00&&h.position.y<36&&h.position.y>12
                 {
                     regenIndices.Add(i);
                 }

@@ -42,11 +42,9 @@ namespace IA_Library_MK2.Entities
             BehavioursActions behaviour = new BehavioursActions();
             behaviour.AddMultitreadableBehaviours(0, () =>
             {
-                // optional: thresholds per tick based on network scale
                 positiveHalf = 0.5f;
                 negativeHalf = -0.5f;
 
-                // Ensure previousDistance is a sane value before comparisons
                 if (previousDistance == float.PositiveInfinity)
                     previousDistance = MKMath.GetLinearDistanceFrom(position, nearFoodPos);
 
@@ -75,23 +73,21 @@ namespace IA_Library_MK2.Entities
 
                 for (int i = 0; i < movementPerTurn; i++)
                 {
-
                     Vector2 newPos = new Vector2(position.x + dir.x, position.y + dir.y);
                     newPos.x = MKMath.Clamp(newPos.x, minX, maxX);
                     newPos.y = MKMath.Clamp(newPos.y, minY, maxY);
 
                     onMove?.Invoke(dir);
-
                     position = newPos;
 
                     if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
                         (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
                     {
-                        brain.fitnessMultiplier -= 0.2f;
+                        brain.fitnessReward -= 10.0f;
+                        brain.fitnessMultiplier -= 0.5f;
                         break;
                     }
 
-                    // distance evaluation with correct sign
                     float distanceFromPlant = MKMath.GetLinearDistanceFrom(newPos, nearFoodPos);
                     float delta = previousDistance - distanceFromPlant;
 
@@ -152,7 +148,6 @@ namespace IA_Library_MK2.Entities
             BehavioursActions behaviour = new BehavioursActions();
             behaviour.AddMultitreadableBehaviours(0, () =>
             {
-   
                 if (plant == null || plant.isDepleted) return;
 
 
@@ -164,7 +159,7 @@ namespace IA_Library_MK2.Entities
 
                 if (outputs[0] >= 0f)
                 {
-                    
+
                     if (position.x == nearFoodPos.x && position.y == nearFoodPos.y && !herb.hasEaten && !plant.isDepleted)
                     {
                         plant.Eat(1);
@@ -175,7 +170,6 @@ namespace IA_Library_MK2.Entities
                         if (herb.eatingCounter >= maxEating)
                         {
                             herb.hasEaten = true;
-                            // reset movedAfterEatingRewarded so the next move after eating can be rewarded
                             herb.movedAfterEatingRewarded = false;
                             brain.fitnessReward += 30;
 
@@ -183,7 +177,7 @@ namespace IA_Library_MK2.Entities
                             herb.eatingCounter = 0;
                         }
                     }
-                    else if (herb.hasEaten || (position.x != nearFoodPos.x && position.y == nearFoodPos.y))
+                    else if (herb.hasEaten || (position.x != nearFoodPos.x && position.y != nearFoodPos.y))
                     {
                         brain.fitnessMultiplier -= 0.05f;
                     }
@@ -242,11 +236,12 @@ namespace IA_Library_MK2.Entities
             Vector2 nearEnemyPos = (Vector2)parameters[2];
             var onMove = parameters[3] as Action<Vector2>;
             Action askForTransition = parameters.Length > 4 ? parameters[4] as Action : null;
+            Vector2 mapSize = parameters.Length > 5 ? (Vector2)parameters[5] : new Vector2(0, 0);
 
             BehavioursActions behaviour = new BehavioursActions();
             behaviour.AddMultitreadableBehaviours(0, () =>
             {
-    
+
                 if (previousDistance == float.PositiveInfinity)
                     previousDistance = MKMath.GetLinearDistanceFrom(position, nearEnemyPos);
 
@@ -267,9 +262,27 @@ namespace IA_Library_MK2.Entities
                 }
 
                 Vector2 dir = moveUtil.GetDirOnOutput(auxResult);
+
+                int minX = 0, minY = 0;
+                int maxX = Math.Max(0, mapSize.x - 1);
+                int maxY = Math.Max(0, mapSize.y - 1);
+
                 for (int i = 0; i < movementPerTurn; i++)
                 {
+                    Vector2 newPos = new Vector2(position.x + dir.x, position.y + dir.y);
+                    newPos.x = MKMath.Clamp(newPos.x, minX, maxX);
+                    newPos.y = MKMath.Clamp(newPos.y, minY, maxY);
+
                     onMove?.Invoke(dir);
+                    position = newPos;
+
+                    if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
+                        (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
+                    {
+                        brain.fitnessReward -= 10.0f;
+                        brain.fitnessMultiplier -= 0.5f;
+                        break;
+                    }
                 }
 
                 float distance = MKMath.GetLinearDistanceFrom(position, nearEnemyPos);
@@ -301,7 +314,6 @@ namespace IA_Library_MK2.Entities
         public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
         {
             BehavioursActions behaviour = new BehavioursActions();
-            
             return behaviour;
         }
         public override BehavioursActions GetTickBehaviour(params object[] parameters)

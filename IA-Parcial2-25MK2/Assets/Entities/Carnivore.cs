@@ -297,7 +297,8 @@ public class CarnMoveState : State
                 if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
                     (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
                 {
-                    brain.fitnessReward -= 1f;
+                    brain.fitnessReward -= 10.0f;
+                    brain.fitnessMultiplier -= 0.5f;
                     break;
                 }
 
