@@ -41,7 +41,6 @@ namespace IA_Library_MK2
         {
             get { return currentGeneration <= herbivoreMovementFreezeUntilGen; }
         }
-        // Toggle: when true, epoch whole agents (compound genomes). When false, epoch per-brain lists.
         public bool EpochPerEntity { get; set; } = true;
         //Herbivore stuff
         List<BrainModel> herbModel = new List<BrainModel>();
@@ -90,7 +89,6 @@ namespace IA_Library_MK2
             this.carnModel = carnModels;
             this.scavModel = scavModels;
 
-            // compute freeze window starting at currentGeneration (inclusive)
             herbivoreMovementFreezeUntilGen = currentGeneration + Math.Max(0, herbivoreFreezeGenerations) - 1;
 
             if (herbModel != null && herbModel.Count >= 4)
@@ -170,7 +168,6 @@ namespace IA_Library_MK2
                 UpdateInputs();
                 ECSManager.Tick(deltaTime);
                 UpdateOutputs(deltaTime);
-                //UnityEngine.Debug.Log(herbivores[0].debugInfo);
                 currentTurn++;
             }
             else
@@ -220,11 +217,10 @@ namespace IA_Library_MK2
                     (h.eatBrain?.fitness ?? 0f) +
                     (h.moveToEscapeBrain?.fitness ?? 0f);
 
-                // Make eating overwhelmingly decisive
                 if (h.hasEaten)
-                    f += 2000f; // was 50f
+                    f += 2000f;
                 if (h.lives > 0)
-                    f += 25f;   // keep survival modest
+                    f += 25f;
 
                 totalFitness += f;
 
@@ -239,7 +235,6 @@ namespace IA_Library_MK2
                     survivorIndices.Add(i);
                 else
                 {
-                    // reset per-brain fitness to avoid bias next epoch
                     h.stateBrain.fitness = h.stateBrain.fitnessReward = 0f; h.stateBrain.fitnessMultiplier = 1f;
                     h.moveFoodBrain.fitness = h.moveFoodBrain.fitnessReward = 0f; h.moveFoodBrain.fitnessMultiplier = 1f;
                     h.eatBrain.fitness = h.eatBrain.fitnessReward = 0f; h.eatBrain.fitnessMultiplier = 1f;
@@ -539,7 +534,7 @@ namespace IA_Library_MK2
             }
 
             survivingHerbs = regenIndices.Count;
-            UnityEngine.Debug.Log("Herb regen (eat or survive): " + survivingHerbs);
+            //UnityEngine.Debug.Log("Herb regen (eat or survive): " + survivingHerbs);
 
             averageHerbFitness = herbivores.Count < 1 ? 0f : totalFitness / herbivores.Count;
 
@@ -724,7 +719,6 @@ namespace IA_Library_MK2
             }
         }
 
-        // updated: carnivore version with extinction handling
         void EpochSingleCarnivores(List<NeuralNetwork> brains, bool exctinct, NeuralData brainData)
         {
             if (brains == null || brains.Count == 0) return;
@@ -848,7 +842,6 @@ namespace IA_Library_MK2
             }
 
 
-                // scavengers: only create if models were provided
                 if (scavModel != null && scavModel.Count >= 2)
                 {
                     for (int i = 0; i < maxScavengers; i++)
@@ -1148,7 +1141,7 @@ namespace IA_Library_MK2
             }
         }
 
-        // helper: randomize an integer grid position between two corners (inclusive)
+        // Para randomizar posiciones dentro de un rectangulo definido por dos puntos
         public MKUtil.Vector2 RandomizePositionBetween(MKUtil.Vector2 a, MKUtil.Vector2 b)
         {
             int minX = Math.Min(a.x, b.x);
@@ -1352,7 +1345,6 @@ namespace IA_Library_MK2
                         if (bs.Outputs != null) targetList[i].outputs = (float[])bs.Outputs.Clone();
                     }
 
-                    // Update ECS components for any entities that use these brains
                     foreach (var e in entities)
                     {
                         ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
@@ -1364,7 +1356,6 @@ namespace IA_Library_MK2
                 }
                 else
                 {
-                    // If file contained only GA params and no explicit weights, mark as applied
                     if (targetNd != null)
                     {
                         appliedAny = true;
