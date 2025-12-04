@@ -1,0 +1,331 @@
+﻿using IA_Library_MK2.FSM;
+using IA_Library_MK2.Grid;
+using IA_Library_MK2.NN;
+using MKUtil;
+using System;
+using System.Diagnostics;
+
+namespace IA_Library_MK2.Entities
+{
+    public class HerbMoveToFood : State
+    {
+        NeuralNetwork brain;
+        float positiveHalf;
+        float negativeHalf;
+        MoveUtil moveUtil = new MoveUtil();
+        float previousDistance;
+
+        public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
+        {
+            brain = parameters[0] as NeuralNetwork;
+            Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
+
+            positiveHalf = 0.5f;
+            negativeHalf = -0.5f;
+            previousDistance = float.PositiveInfinity;
+
+            sim?.SetBrainActive(brain, true);
+            return default;
+        }
+
+        public override BehavioursActions GetTickBehaviour(params object[] parameters)
+        {
+            float[] outputs = parameters[0] as float[];
+            Vector2 position = (Vector2)parameters[1];
+            Vector2 nearFoodPos = (Vector2)parameters[2];
+            var onMove = parameters[3] as Action<Vector2>;
+            Action askForTransition = parameters[4] as Action;
+            Plant plant = parameters[5] as Plant;
+            Vector2 mapSize = (Vector2)parameters[6];
+            Herbivore herb = parameters.Length > 7 ? parameters[7] as Herbivore : null;
+
+            BehavioursActions behaviour = new BehavioursActions();
+            behaviour.AddMultitreadableBehaviours(0, () =>
+            {
+                positiveHalf = 0.5f;
+                negativeHalf = -0.5f;
+
+                if (previousDistance == float.PositiveInfinity)
+                    previousDistance = MKMath.GetLinearDistanceFrom(position, nearFoodPos);
+
+                int movementPerTurn = 0;
+                if (outputs[0] > positiveHalf) movementPerTurn = 3;
+                else if (outputs[0] > 0) movementPerTurn = 2;
+                else if (outputs[0] > negativeHalf) movementPerTurn = 1;
+                else movementPerTurn = 0;
+
+                float aux = -1;
+                int auxResult = 0;
+                for (int i = 1; i < outputs.Length; i++)
+                {
+                    if (outputs[i] > aux)
+                    {
+                        aux = outputs[i];
+                        auxResult = i;
+                    }
+                }
+
+                Vector2 dir = moveUtil.GetDirOnOutput(auxResult);
+
+                int minX = 0, minY = 0;
+                int maxX = Math.Max(0, mapSize.x - 1);
+                int maxY = Math.Max(0, mapSize.y - 1);
+
+                for (int i = 0; i < movementPerTurn; i++)
+                {
+                    Vector2 newPos = new Vector2(position.x + dir.x, position.y + dir.y);
+                    newPos.x = MKMath.Clamp(newPos.x, minX, maxX);
+                    newPos.y = MKMath.Clamp(newPos.y, minY, maxY);
+
+                    onMove?.Invoke(dir);
+                    position = newPos;
+
+                    if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
+                        (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
+                    {
+                        brain.fitnessReward -= 10.0f;
+                        brain.fitnessMultiplier -= 0.5f;
+                        break;
+                    }
+
+                    float distanceFromPlant = MKMath.GetLinearDistanceFrom(newPos, nearFoodPos);
+                    float delta = previousDistance - distanceFromPlant;
+
+                    if (delta > 0f)
+                    {
+                        brain.fitnessReward += 10.0f;
+                        brain.fitnessMultiplier += 0.1f;
+                    }
+                    else if (delta < 0f)
+                    {
+                        brain.fitnessMultiplier -= 0.05f;
+                        if (brain.fitnessMultiplier < 0f) brain.fitnessMultiplier = 0f;
+                    }
+
+                    previousDistance = distanceFromPlant;
+
+                    if (newPos.x == nearFoodPos.x && newPos.y == nearFoodPos.y)
+                    {
+                        askForTransition?.Invoke();
+                        break;
+                    }
+                }
+            });
+            return behaviour;
+        }
+
+        public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
+        {
+            Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
+            sim?.SetBrainActive(brain, false);
+            return default;
+        }
+    }
+
+    public class HerbEating : State
+    {
+        NeuralNetwork brain;
+
+        public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
+        {
+            brain = parameters[0] as NeuralNetwork;
+            Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
+            sim?.SetBrainActive(brain, true);
+            return default;
+        }
+
+        public override BehavioursActions GetTickBehaviour(params object[] parameters)
+        {
+            // parameters: outputs, position, nearFoodPos, plant, askForTransition, herbivore, maxEating
+            float[] outputs = parameters[0] as float[];
+            Vector2 position = (Vector2)parameters[1];
+            Vector2 nearFoodPos = (Vector2)parameters[2];
+            Plant plant = parameters[3] as Plant;
+            Action askForTransition = parameters.Length > 4 ? parameters[4] as Action : null;
+            Herbivore herb = parameters.Length > 5 ? parameters[5] as Herbivore : null;
+            int maxEating = parameters.Length > 6 ? (int)parameters[6] : 0;
+
+            BehavioursActions behaviour = new BehavioursActions();
+            behaviour.AddMultitreadableBehaviours(0, () =>
+            {
+                if (plant == null || plant.isDepleted) return;
+
+
+                if (herb.currentPlantBeingEaten == null || herb.currentPlantBeingEaten != plant)
+                {
+                    herb.currentPlantBeingEaten = plant;
+                    herb.eatingCounter = 0;
+                }
+
+                if (outputs[0] >= 0f)
+                {
+
+                    if (position.x == nearFoodPos.x && position.y == nearFoodPos.y && !herb.hasEaten && !plant.isDepleted)
+                    {
+                        plant.Eat(1);
+                        herb.eatingCounter++;
+                        brain.fitnessReward += 20;
+                        herb.canRepoduce = true;
+
+                        if (herb.eatingCounter >= maxEating)
+                        {
+                            herb.hasEaten = true;
+                            herb.movedAfterEatingRewarded = false;
+                            brain.fitnessReward += 30;
+
+                            askForTransition?.Invoke();
+                            herb.eatingCounter = 0;
+                        }
+                    }
+                    else if (herb.hasEaten || (position.x != nearFoodPos.x && position.y != nearFoodPos.y))
+                    {
+                        brain.fitnessMultiplier -= 0.05f;
+                    }
+                }
+                else
+                {
+                    if (position.x != nearFoodPos.x && position.y == nearFoodPos.y && !herb.hasEaten)
+                    {
+                        brain.fitnessMultiplier -= 0.05f;
+                    }
+                    else if (herb.hasEaten)
+                    {
+                        brain.fitnessMultiplier += 0.10f;
+                        // optionally ask for transition if already eaten
+                        askForTransition?.Invoke();
+                    }
+                }
+            });
+            return behaviour;
+        }
+
+        public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
+        {
+            Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
+            sim?.SetBrainActive(brain, false);
+            return default;
+        }
+    }
+
+    public class HerbEscape : State
+    {
+        NeuralNetwork brain;
+        float positiveHalf;
+        float negativeHalf;
+        MoveUtil moveUtil = new MoveUtil();
+        float previousDistance;
+
+        public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
+        {
+            brain = parameters[0] as NeuralNetwork;
+            Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
+
+            positiveHalf = 0.5f;
+            negativeHalf = -0.5f;
+            previousDistance = float.PositiveInfinity;
+
+            sim?.SetBrainActive(brain, true);
+            return default;
+        }
+
+        public override BehavioursActions GetTickBehaviour(params object[] parameters)
+        {
+            float[] outputs = parameters[0] as float[];
+            Vector2 position = (Vector2)parameters[1];
+            Vector2 nearEnemyPos = (Vector2)parameters[2];
+            var onMove = parameters[3] as Action<Vector2>;
+            Action askForTransition = parameters.Length > 4 ? parameters[4] as Action : null;
+            Vector2 mapSize = parameters.Length > 5 ? (Vector2)parameters[5] : new Vector2(0, 0);
+
+            BehavioursActions behaviour = new BehavioursActions();
+            behaviour.AddMultitreadableBehaviours(0, () =>
+            {
+
+                if (previousDistance == float.PositiveInfinity)
+                    previousDistance = MKMath.GetLinearDistanceFrom(position, nearEnemyPos);
+
+                int movementPerTurn = 0;
+                if (outputs[0] > positiveHalf) movementPerTurn = 3;
+                else if (outputs[0] > 0) movementPerTurn = 2;
+                else if (outputs[0] > negativeHalf) movementPerTurn = 1;
+
+                float aux = -1;
+                int auxResult = 0;
+                for (int i = 1; i < outputs.Length - 1; i++)
+                {
+                    if (outputs[i] > aux)
+                    {
+                        aux = outputs[i];
+                        auxResult = i;
+                    }
+                }
+
+                Vector2 dir = moveUtil.GetDirOnOutput(auxResult);
+
+                int minX = 0, minY = 0;
+                int maxX = Math.Max(0, mapSize.x - 1);
+                int maxY = Math.Max(0, mapSize.y - 1);
+
+                for (int i = 0; i < movementPerTurn; i++)
+                {
+                    Vector2 newPos = new Vector2(position.x + dir.x, position.y + dir.y);
+                    newPos.x = MKMath.Clamp(newPos.x, minX, maxX);
+                    newPos.y = MKMath.Clamp(newPos.y, minY, maxY);
+
+                    onMove?.Invoke(dir);
+                    position = newPos;
+
+                    if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
+                        (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
+                    {
+                        brain.fitnessReward -= 10.0f;
+                        brain.fitnessMultiplier -= 0.5f;
+                        break;
+                    }
+                }
+
+                float distance = MKMath.GetLinearDistanceFrom(position, nearEnemyPos);
+
+                if (distance > previousDistance)
+                {
+                    brain.fitnessReward += 20;
+                    brain.fitnessMultiplier += 0.10f;
+                    askForTransition?.Invoke();
+                }
+                else
+                {
+                    brain.fitnessMultiplier -= 0.15f;
+                }
+                previousDistance = distance;
+            });
+            return behaviour;
+        }
+
+        public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
+        {
+            Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
+            sim?.SetBrainActive(brain, false);
+            return default;
+        }
+    }
+    public class HerbDead : State
+    {
+        public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
+        {
+            BehavioursActions behaviour = new BehavioursActions();
+            return behaviour;
+        }
+        public override BehavioursActions GetTickBehaviour(params object[] parameters)
+        {
+            BehavioursActions behaviour = new BehavioursActions();
+            return behaviour;
+        }
+
+        public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
+        {
+            BehavioursActions behaviour = new BehavioursActions();
+            return behaviour;
+        }
+
+    }
+}

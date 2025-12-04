@@ -1,0 +1,10 @@
+D:\Programacion\DLLs\AI-Library-MK2\obj\Release\netstandard2.1\AI-Library-MK2.csproj.AssemblyReference.cache
+D:\Programacion\DLLs\AI-Library-MK2\obj\Release\netstandard2.1\AI-Library-MK2.GeneratedMSBuildEditorConfig.editorconfig
+D:\Programacion\DLLs\AI-Library-MK2\obj\Release\netstandard2.1\AI-Library-MK2.AssemblyInfoInputs.cache
+D:\Programacion\DLLs\AI-Library-MK2\obj\Release\netstandard2.1\AI-Library-MK2.AssemblyInfo.cs
+D:\Programacion\DLLs\AI-Library-MK2\obj\Release\netstandard2.1\AI-Library-MK2.csproj.CoreCompileInputs.cache
+D:\Programacion\DLLs\AI-Library-MK2\bin\Release\netstandard2.1\AI-Library-MK2.deps.json
+D:\Programacion\DLLs\AI-Library-MK2\bin\Release\netstandard2.1\AI-Library-MK2.dll
+D:\Programacion\DLLs\AI-Library-MK2\bin\Release\netstandard2.1\AI-Library-MK2.pdb
+D:\Programacion\DLLs\AI-Library-MK2\obj\Release\netstandard2.1\AI-Library-MK2.dll
+D:\Programacion\DLLs\AI-Library-MK2\obj\Release\netstandard2.1\AI-Library-MK2.pdb
