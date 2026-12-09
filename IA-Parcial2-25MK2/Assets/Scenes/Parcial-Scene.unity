@@ -1208,7 +1208,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a8bc4a79fa6094aa56f1719f0937f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  gridSize: {x: 50, y: 50}
+  gridSize: {x: 100, y: 100}
   cellSize: 1
   maxTurnsPerGen: 70
   cube: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}

@@ -11,7 +11,7 @@ public class GameManager : MonoBehaviour
 {
     Simulation simulation;
 
-    [SerializeField] Vector2Int gridSize = new Vector2Int(50, 50);
+    [SerializeField] Vector2Int gridSize = new Vector2Int(100, 100);
     [SerializeField] float cellSize = 1.0f;
 
     [SerializeField] int maxTurnsPerGen = 100;
@@ -38,9 +38,6 @@ public class GameManager : MonoBehaviour
     BrainModel carnMoveBrain;
     BrainModel carnEatBrain;
 
-    BrainModel scavStateBrain;
-    BrainModel scavFlockBrain;
-
     public float herbBias = 0f;
     public float herbP = 1.0f;
 
@@ -64,8 +61,6 @@ public class GameManager : MonoBehaviour
         carnMoveBrain = new BrainModel(4, new int[] { 3, 3 }, 5, carnBias, carnP);
         carnEatBrain = new BrainModel(5, new int[] { 2 }, 2, carnBias, carnP);
 
-        scavStateBrain = new BrainModel(4, new int[] { }, 2, 0f, 1.0f);
-        scavFlockBrain = new BrainModel(8, new int[] { 7, 6 }, 6, 0.01f, 0.0f);
 
         List<BrainModel> herbData = new List<BrainModel>();
         herbData.Add(herbStateBrain);
@@ -78,12 +73,7 @@ public class GameManager : MonoBehaviour
         carnData.Add(carnMoveBrain);
         carnData.Add(carnEatBrain);
 
-        List<BrainModel> scavData = new List<BrainModel>();
-        scavData.Add(scavStateBrain);
-        scavData.Add(scavFlockBrain);
-
-
-        simulation = new Simulation(grid, maxTurnsPerGen, herbData, carnData, scavData);
+        simulation = new Simulation(grid, maxTurnsPerGen, herbData, carnData);
     }
 
     private void Update()
@@ -137,11 +127,6 @@ public class GameManager : MonoBehaviour
         {
             DrawCapsule(new Vector3(agent.position.x, agent.position.y, 0), carnMaterial,
                 new Vector3(1f, 0.5f, 1f));
-        }
-
-        foreach (Scavenger agent in simulation.scavengers)
-        {
-            DrawSphere(new Vector3(agent.worldPos.x, agent.worldPos.y, 0), scavMaterial, 1f);
         }
     }
 

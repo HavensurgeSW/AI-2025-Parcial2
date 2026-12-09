@@ -1,44 +1,37 @@
 ﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Text;
 
-namespace IA_Library_MK2.FSM
+namespace MKFinal.FSM.Core
 {
-    public struct BehavioursActions
+    public class BehaviourActions : IResetable
     {
-        private Dictionary<int, List<Action>> mainThreadBehaviour;
-        private ConcurrentDictionary<int, ConcurrentBag<Action>> multithreadablesBehaviour;
+        private Dictionary<int, List<Action>> mainThreadBehaviours;
+        private ConcurrentDictionary<int, ConcurrentBag<Action>> multiThreadableBehaviours;
         private Action transitionBehaviour;
 
-        public void AddMainThreadBehaviour(int executionOrder, Action behaviour)
+        public Dictionary<int, List<Action>> MainThreadBehaviours => mainThreadBehaviours;
+        public ConcurrentDictionary<int, ConcurrentBag<Action>> MultiThreadableBehaviours => multiThreadableBehaviours;
+        public Action TransitionBehaviour => transitionBehaviour;
+
+        public void AddMainThreadableBehaviour(int exceutionOrder, Action behaviour)
         {
-            if (mainThreadBehaviour == null)
-            {
-                mainThreadBehaviour = new Dictionary<int, List<Action>>();
-            }
+            if (mainThreadBehaviours == null)
+                mainThreadBehaviours = new Dictionary<int, List<Action>>();
+            if (!mainThreadBehaviours.ContainsKey(exceutionOrder))
+                mainThreadBehaviours.Add(exceutionOrder, new List<Action>());
 
-            if (!mainThreadBehaviour.ContainsKey(executionOrder))
-            {
-                mainThreadBehaviour.Add(executionOrder, new List<Action>());
-            }
-
-            mainThreadBehaviour[executionOrder].Add(behaviour);
+            mainThreadBehaviours[exceutionOrder].Add(behaviour);
         }
 
-        public void AddMultitreadableBehaviours(int executionOrder, Action behaviour)
+        public void AddMultiThreadableBehaviour(int exceutionOrder, Action behaviour)
         {
-            if (multithreadablesBehaviour == null)
-            {
-                multithreadablesBehaviour = new ConcurrentDictionary<int, ConcurrentBag<Action>>();
-            }
+            if (multiThreadableBehaviours == null)
+                multiThreadableBehaviours = new ConcurrentDictionary<int, ConcurrentBag<Action>>();
+            if (!multiThreadableBehaviours.ContainsKey(exceutionOrder))
+                multiThreadableBehaviours.TryAdd(exceutionOrder, new ConcurrentBag<Action>());
 
-            if (!multithreadablesBehaviour.ContainsKey(executionOrder))
-            {
-                multithreadablesBehaviour.TryAdd(executionOrder, new ConcurrentBag<Action>());
-            }
-
-            multithreadablesBehaviour[executionOrder].Add(behaviour);
+            multiThreadableBehaviours[exceutionOrder].Add(behaviour);
         }
 
         public void SetTransitionBehaviour(Action behaviour)
@@ -46,16 +39,63 @@ namespace IA_Library_MK2.FSM
             transitionBehaviour = behaviour;
         }
 
-        public Dictionary<int, List<Action>> MainThreadBehaviour => mainThreadBehaviour;
-        public ConcurrentDictionary<int, ConcurrentBag<Action>> MultithreadablesBehaviour => multithreadablesBehaviour;
-        public Action TransitionBehaviour => transitionBehaviour;
+        public void Reset()
+        {
+            if (mainThreadBehaviours != null)
+            {
+                foreach (KeyValuePair<int, List<Action>> behaviour in mainThreadBehaviours)
+                {
+                    behaviour.Value.Clear();
+                }
+                mainThreadBehaviours.Clear();
+            }
+            if (multiThreadableBehaviours != null)
+            {
+                foreach (KeyValuePair<int, ConcurrentBag<Action>> behaviour in multiThreadableBehaviours)
+                {
+                    behaviour.Value.Clear();
+                }
+                multiThreadableBehaviours.Clear();
+            }
+            transitionBehaviour = null;
+        }
     }
 
     public abstract class State
     {
         public Action<Enum> OnFlag;
-        public abstract BehavioursActions GetOnEnterBehaviour(params object[] parameters);
-        public abstract BehavioursActions GetTickBehaviour(params object[] parameters);
-        public abstract BehavioursActions GetOnExitBehaviour(params object[] parameters);
-    }
+
+        public virtual Type[] OnEnterParameterTypes => Array.Empty<Type>();
+        public virtual Type[] OnTickParameterTypes => Array.Empty<Type>();
+        public virtual Type[] OnExitParameterTypes => Array.Empty<Type>();
+
+
+
+        public virtual BehaviourActions GetOnEnterBehaviours(params object[] parameters)
+        {
+            return new BehaviourActions();
+        }
+        public virtual BehaviourActions GetOnTickBehaviours(params object[] parameters)
+        {
+            return new BehaviourActions();
+        }
+        public virtual BehaviourActions GetOnExitBehaviours(params object[] parameters)
+        {
+            return new BehaviourActions();
+        }
+
+        //public virtual BehaviourActions GetOnEnterBehaviours(params object[] parameters)
+        //{
+        //    return null;
+        //}
+        //public virtual BehaviourActions GetOnTickBehaviours(params object[] parameters)
+        //{
+        //    return null;
+        //}
+        //public virtual BehaviourActions GetOnExitBehaviour(params object[] parameters)
+        //{
+        //    return null;
+        //}
+    }    
 }
+

@@ -18,7 +18,6 @@ namespace IA_Library_MK2
         GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
         int maxHerbivores = 40;
         int maxCarnCount = 20;
-        int maxScavengers = 10;
         int maxPlants;
 
 
@@ -68,13 +67,6 @@ namespace IA_Library_MK2
         NeuralData carnMoveBrainData;
         NeuralData carnEatBrainData;
 
-        // new: scavenger support
-        List<BrainModel> scavModel = null;
-        public List<Scavenger> scavengers = new List<Scavenger>();
-        List<NeuralNetwork> scavStateBrain = new List<NeuralNetwork>();
-        List<NeuralNetwork> scavFlockBrain = new List<NeuralNetwork>();
-        NeuralData scavStateBrainData;
-        NeuralData scavFlockBrainData;
 
         //Epoch stuff
         List<NeuralData> epochData = new List<NeuralData>();
@@ -87,7 +79,7 @@ namespace IA_Library_MK2
             maxTurnsPerGen = maxTurns;
             this.herbModel = herbModels;
             this.carnModel = carnModels;
-            this.scavModel = scavModels;
+
 
             herbivoreMovementFreezeUntilGen = currentGeneration + Math.Max(0, herbivoreFreezeGenerations) - 1;
 
@@ -141,20 +133,7 @@ namespace IA_Library_MK2
                 epochData.Add(carnEatBrainData);
 
             }
-
-            if (scavModel != null && scavModel.Count >= 2)
-            {
-                scavStateBrainData = new NeuralData
-                {
-                    brainStructure = scavModel[0].CreateBrain()
-                };
-                scavFlockBrainData = new NeuralData
-                {
-                    brainStructure = scavModel[1].CreateBrain()
-                };
-                epochData.Add(scavStateBrainData);
-                epochData.Add(scavFlockBrainData);
-            }
+            
 
             ECSManager.Init();
             CreateEntities();
@@ -188,13 +167,11 @@ namespace IA_Library_MK2
             {
                 EpochSpeciesAgentsHerbivores();
                 EpochSpeciesAgentsCarnivores();
-                EpochSpeciesAgentsScavengers();
             }
             else
             {
                 EpochHerbivores();
                 EpochCarnivores();
-                EpochScavengers();
             }
         }
 
@@ -392,62 +369,6 @@ namespace IA_Library_MK2
             }
         }
 
-        private void EpochSpeciesAgentsScavengers()
-        {
-            if (scavengers == null || scavengers.Count == 0) return;
-
-            var agents = new List<AgentGenome>(scavengers.Count);
-            float totalFitness = 0f;
-
-            for (int i = 0; i < scavengers.Count; i++)
-            {
-                var s = scavengers[i];
-                s.ApplyFitness();
-
-                float f =
-                    (s.stateBrain?.fitness ?? 0f) +
-                    (s.flockingBrain?.fitness ?? 0f);
-
-                totalFitness += f;
-
-                var flat = AgentGenome.ConcatWeights(s.stateBrain, s.flockingBrain);
-                var ag = new AgentGenome(AgentGenome.Species.Scavenger, i, flat);
-                ag.Segments.AddRange(AgentGenome.DescribeSegments(s.stateBrain, s.flockingBrain));
-                ag.Fitness = f;
-                ag.Compound.fitness = f;
-                agents.Add(ag);
-            }
-
-            var nd = scavStateBrainData ?? scavFlockBrainData;
-            int elite = nd != null ? nd.eliteCount : 6;
-            float mutChance = nd != null ? nd.mutationChance : 0.1f;
-            float mutRate = nd != null ? nd.mutationRate : 0.5f;
-
-            var ga = new GeneticAlgorithm(elite, mutChance, mutRate);
-            var parents = agents.Select(a => a.Compound).ToArray();
-            var offspring = ga.Epoch(parents);
-
-            for (int i = 0; i < agents.Count && i < offspring.Length; i++)
-            {
-                agents[i].Compound = offspring[i];
-                agents[i].ApplyToBrains();
-
-                if (scavStateBrainData != null) scavStateBrainData.lastGenome = offspring;
-                if (scavFlockBrainData != null) scavFlockBrainData.lastGenome = offspring;
-
-                var s = scavengers[i];
-                s.SetBrain(offspring[i], s.stateBrain);
-                s.SetBrain(offspring[i], s.flockingBrain);
-            }
-
-            foreach (var e in entities)
-            {
-                ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
-                ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
-                ECSManager.GetComponent<OutputLayerComponent>(e.Key).layer = e.Value.GetOutputLayer();
-            }
-        }
-
         void NewGeneration()
         {
             int finishedGeneration = currentGeneration;
@@ -485,16 +406,6 @@ namespace IA_Library_MK2
                 var spawn = RandomizePositionBetween(new MKUtil.Vector2(0, topMinY), new MKUtil.Vector2(worldWidth - 1, worldHeight - 1));
                 carn.position.x = spawn.x;
                 carn.position.y = spawn.y;
-            }
-
-            for (int i = 0; i < scavengers.Count; i++)
-            {
-                var s = scavengers[i];
-                s.Reset(); // reset first
-                var spawn = RandomizePositionBetween(new MKUtil.Vector2(0, 0), new MKUtil.Vector2(worldWidth - 1, worldHeight - 1));
-                s.position.x = spawn.x;
-                s.position.y = spawn.y;
-
             }
         }
 
@@ -622,52 +533,6 @@ namespace IA_Library_MK2
             EpochSingleCarnivores(carnStateBrain, isGenerationDead, carnStateBrainData);
             EpochSingleCarnivores(carnMoveBrain, isGenerationDead, carnMoveBrainData);
             EpochSingleCarnivores(carnEatBrain, isGenerationDead, carnEatBrainData);
-        }
-
-        private void EpochScavengers()
-        {
-            // only epoch if we have brains present
-            if (scavFlockBrain != null && scavFlockBrain.Count > 0)
-            {
-                GeneticAlgorithm gaFlock = (scavFlockBrainData != null)
-                    ? new GeneticAlgorithm(scavFlockBrainData.eliteCount, scavFlockBrainData.mutationChance, scavFlockBrainData.mutationRate)
-                    : GenAl;
-
-                Genome[] newGenomes = gaFlock.Epoch(GeneticAlgorithm.GetGenomes(scavFlockBrain));
-                if (scavFlockBrainData != null) scavFlockBrainData.lastGenome = newGenomes;
-
-                for (int i = 0; i < scavFlockBrain.Count; i++)
-                {
-                    scavFlockBrain[i].SetWeights(newGenomes[i].genome);
-                    if (i < scavengers.Count)
-                        scavengers[i].SetBrain(newGenomes[i], scavFlockBrain[i]);
-                }
-            }
-
-            if (scavStateBrain != null && scavStateBrain.Count > 0)
-            {
-                GeneticAlgorithm gaState = (scavStateBrainData != null)
-                    ? new GeneticAlgorithm(scavStateBrainData.eliteCount, scavStateBrainData.mutationChance, scavStateBrainData.mutationRate)
-                    : GenAl;
-
-                Genome[] newGenomes = gaState.Epoch(GeneticAlgorithm.GetGenomes(scavStateBrain));
-                if (scavStateBrainData != null) scavStateBrainData.lastGenome = newGenomes;
-
-                for (int i = 0; i < scavStateBrain.Count; i++)
-                {
-                    scavStateBrain[i].SetWeights(newGenomes[i].genome);
-                    if (i < scavengers.Count)
-                        scavengers[i].SetBrain(newGenomes[i], scavStateBrain[i]);
-                }
-            }
-
-            // update ECS components for all entities (reuse existing loop)
-            foreach (KeyValuePair<uint, NeuralNetwork> e in entities)
-            {
-                ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
-                ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
-                ECSManager.GetComponent<OutputLayerComponent>(e.Key).layer = e.Value.GetOutputLayer();
-            }
         }
 
         void EpochSingle(List<NeuralNetwork> brains, bool exctinct, NeuralData brainData) {
@@ -839,28 +704,7 @@ namespace IA_Library_MK2
                 carnStateBrain.Add(newCarnivore.stateBrain);
                 carnMoveBrain.Add(newCarnivore.moveBrain);
                 carnEatBrain.Add(newCarnivore.eatBrain);
-            }
-
-
-                if (scavModel != null && scavModel.Count >= 2)
-                {
-                    for (int i = 0; i < maxScavengers; i++)
-                    {
-                        Scavenger s = new Scavenger(this, grid, scavModel[0].CreateBrain(), scavModel[1].CreateBrain());
-                        var spawn = RandomizePositionBetween(new MKUtil.Vector2(0, 0), new MKUtil.Vector2(worldWidth - 1, worldHeight - 1));
-
-                        s.position.x = spawn.x;
-                        s.position.y = spawn.y;
-
-                        s.worldPos = new Vector2f(spawn.x, spawn.y);
-
-                        scavengers.Add(s);
-
-                        if (s.stateBrain != null) scavStateBrain.Add(s.stateBrain);
-                        if (s.flockingBrain != null) scavFlockBrain.Add(s.flockingBrain);
-                    }
-                }
-            
+            }           
         }
         private void CreateECSEntities()
         {
@@ -877,13 +721,7 @@ namespace IA_Library_MK2
                 CreateEntity(carnivores[i].moveBrain);
                 CreateEntity(carnivores[i].eatBrain);
             }
-
-            for (int i = 0; i < scavengers.Count; i++)
-            {
-                var s = scavengers[i];
-                if (s.stateBrain != null) CreateEntity(s.stateBrain);
-                if (s.flockingBrain != null) CreateEntity(s.flockingBrain);
-            }
+            
         }
         private void CreateEntity(NeuralNetwork brain)
         {
@@ -944,10 +782,6 @@ namespace IA_Library_MK2
                 current.Update(deltaTime);
             }
 
-            foreach (Scavenger current in scavengers)
-            {
-                current.Update(deltaTime);
-            }
         }
 
         public void SettingBrain(float deltaTime)
@@ -960,10 +794,7 @@ namespace IA_Library_MK2
             {       
                 current.SettingBrainUpdate(deltaTime);
             }
-            foreach (Scavenger current in scavengers)
-            {
-                current.SettingBrainUpdate(deltaTime);
-            }
+
         }
 
         public MKUtil.Vector2 GetNearestPlantPosition(MKUtil.Vector2 position)
@@ -1047,36 +878,6 @@ namespace IA_Library_MK2
                 }
             }
             return null;
-        }
-
-        public List<Scavenger> GetNearestScavs(Vector2f origin, int count)
-        {
-            var result = new List<Scavenger>();
-            if (scavengers == null || scavengers.Count == 0 || count <= 0)
-                return result;
-
-            var distances = new List<KeyValuePair<Scavenger, float>>(scavengers.Count);
-            foreach (var s in scavengers)
-            {
-                if (s == null) continue;
-
-                float dx = s.worldPos.x - origin.x;
-                float dy = s.worldPos.y - origin.y;
-                float d2 = dx * dx + dy * dy;
-                distances.Add(new KeyValuePair<Scavenger, float>(s, d2));
-            }
-
-            distances.Sort((a, b) => a.Value.CompareTo(b.Value));
-
-            int take = Math.Min(count, distances.Count);
-            for (int i = 0; i < take; i++)
-                result.Add(distances[i].Key);
-
-            return result;
-        }
-        public List<Scavenger> GetNearestScavengers(MKUtil.Vector2 position, int count)
-        {
-            return GetNearestScavs(new Vector2f(position.x, position.y), count);
         }
         private void RandomizePlantsPositions()
         {
@@ -1180,8 +981,7 @@ namespace IA_Library_MK2
             if (nd == carnStateBrainData) return "carn_state";
             if (nd == carnMoveBrainData) return "carn_move";
             if (nd == carnEatBrainData) return "carn_eat";
-            if (nd == scavStateBrainData) return "scav_state";
-            if (nd == scavFlockBrainData) return "scav_flock";
+
             return "generic";
         }
 
@@ -1321,8 +1121,6 @@ namespace IA_Library_MK2
                     case "carn_state": targetList = carnStateBrain; targetNd = carnStateBrainData; break;
                     case "carn_move": targetList = carnMoveBrain; targetNd = carnMoveBrainData; break;
                     case "carn_eat": targetList = carnEatBrain; targetNd = carnEatBrainData; break;
-                    case "scav_state": targetList = scavStateBrain; targetNd = scavStateBrainData; break;
-                    case "scav_flock": targetList = scavFlockBrain; targetNd = scavFlockBrainData; break;
                     default: targetList = null; targetNd = null; break;
                 }
 

@@ -1,13 +1,14 @@
-﻿using IA_Library_MK2.FSM;
+﻿using MKFinal.FSM.Core;
 using IA_Library_MK2.NN;
 using IA_Library_MK2.Grid;
 using MKUtil;
+using IA_Library_MK2;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
 
-namespace IA_Library_MK2.Entities
+namespace MKFinal.Entities
 {
     public abstract class AI_Agent
     {
@@ -54,8 +55,8 @@ namespace IA_Library_MK2.Entities
             SM = sm;
             stateBrain = main;
 
-            fsm = new FSM<States, Flags>();
-            fsm.ForcedState(States.MoveToFood);
+            fsm = new FSM<States, Flags>(States.Idle);
+            fsm.ForceSetState(States.MoveToFood);
         }
 
         public abstract void SetBrain(Genome genome, NeuralNetwork brain);

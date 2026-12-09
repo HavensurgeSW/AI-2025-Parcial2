@@ -1,161 +1,185 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Text;
 using System.Threading.Tasks;
 
-namespace IA_Library_MK2.FSM
+
+namespace MKFinal.FSM.Core
 {
     public class FSM<StateType, FlagType>
-        where StateType : Enum
-        where FlagType : Enum
+    where StateType : Enum
+    where FlagType : Enum
     {
-        private const int UNNASSSIGNED_TRANSITION = -1;
-
-        public int currentState = 0;
-        private Dictionary<int, State> behaviours;
-        private Dictionary<int, Func<object[]>> behaviourTickParameters;
+        private const int UNNASSIGNED_TRANSITION = -1;
+        private int currentState;
+        private Dictionary<int, State> states;
+        private Dictionary<int, Func<object[]>> behaviourOnTickParameters;
         private Dictionary<int, Func<object[]>> behaviourOnEnterParameters;
         private Dictionary<int, Func<object[]>> behaviourOnExitParameters;
 
-        private (int destinationState, Action onTransition)[,] transitions;
+        private (int destinationState, Action onTrnasition)[,] transitions;
 
-        ParallelOptions parallelsOptions = new ParallelOptions() { MaxDegreeOfParallelism = 32 };
+        ParallelOptions ParallelOptions = new ParallelOptions() { MaxDegreeOfParallelism = 32 };
 
-        private BehavioursActions GetCurrentStateOnEnterBehaviours => behaviours[currentState]
-            .GetOnEnterBehaviour(behaviourOnEnterParameters[currentState]?.Invoke());
+        private BehaviourActions GetCurrentTickBehaviour => states[currentState].GetOnTickBehaviours
+            (behaviourOnTickParameters[currentState]?.Invoke());
+        private BehaviourActions GetCurrentOnEnterBehaviour => states[currentState].GetOnEnterBehaviours
+            (behaviourOnEnterParameters[currentState]?.Invoke());
+        private BehaviourActions GetCurrentOnExitBehaviour => states[currentState].GetOnExitBehaviours
+            (behaviourOnExitParameters[currentState]?.Invoke());
 
-        private BehavioursActions GetCurrentStateOnExitBehaviours => behaviours[currentState]
-            .GetOnExitBehaviour(behaviourOnExitParameters[currentState]?.Invoke());
-
-        private BehavioursActions GetCurrentStateTickBehaviours => behaviours[currentState]
-            .GetTickBehaviour(behaviourTickParameters[currentState]?.Invoke());
-
-        public FSM()
+        public FSM(StateType defaultState)
         {
-            int states = Enum.GetValues(typeof(StateType)).Length;
-            int flags = Enum.GetValues(typeof(FlagType)).Length;
-
-            behaviours = new Dictionary<int, State>();
-            transitions = new (int, Action)[states, flags];
-
-            for (int i = 0; i < states; i++)
+            states = new Dictionary<int, State>();
+            transitions = new (int, Action)[Enum.GetValues(typeof(StateType)).Length, Enum.GetValues(typeof(FlagType)).Length];
+            for (int i = 0; i < transitions.GetLength(0); i++)
             {
-                for (int j = 0; j < flags; j++)
+                for (int j = 0; j < transitions.GetLength(1); j++)
                 {
-                    transitions[i, j] = (UNNASSSIGNED_TRANSITION, null);
+                    transitions[i, j] = (UNNASSIGNED_TRANSITION, null);
                 }
             }
 
-            behaviourTickParameters = new Dictionary<int, Func<object[]>>();
+            behaviourOnTickParameters = new Dictionary<int, Func<object[]>>();
             behaviourOnEnterParameters = new Dictionary<int, Func<object[]>>();
             behaviourOnExitParameters = new Dictionary<int, Func<object[]>>();
+            ForceSetState(defaultState);
         }
 
-        public void AddBehaviour<T>(StateType state, Func<object[]> onTickParameters = null,
-            Func<object[]> onEnterParameters = null, Func<object[]> onExitParameters = null) where T : State, new()
+        public void AddState<TState>(StateType stateIndex,
+            Func<object[]> onTickParameters = null,
+            Func<object[]> onEnterParameters = null,
+            Func<object[]> onExitParameters = null)
+            where TState : State, new()
         {
-            int stateIndex = Convert.ToInt32(state);
-            if (!behaviours.ContainsKey(stateIndex))
+            if (!states.ContainsKey(Convert.ToInt32(stateIndex)))
             {
-                State newbehaviour = new T();
-                newbehaviour.OnFlag += Transition;
-                behaviours.Add(stateIndex, newbehaviour);
-                behaviourTickParameters.Add(stateIndex, onTickParameters);
-                behaviourOnEnterParameters.Add(stateIndex, onEnterParameters);
-                behaviourOnExitParameters.Add(stateIndex, onExitParameters);
+                TState state = new TState();
+                state.OnFlag += Transition;
+                states.Add(Convert.ToInt32(stateIndex), state);
+                behaviourOnTickParameters.Add(Convert.ToInt32(stateIndex), onTickParameters);
+                behaviourOnEnterParameters.Add(Convert.ToInt32(stateIndex), onEnterParameters);
+                behaviourOnExitParameters.Add(Convert.ToInt32(stateIndex), onExitParameters);
             }
         }
 
-        public void ForcedState(StateType state)
+        public void ForceState(StateType state)
         {
-            if (behaviours.ContainsKey(currentState))
+            currentState = Convert.ToInt32(state);
+            //ExecuteBehaviour(GetCurrentOnEnterBehaviour);
+        }
+
+
+        public void ForceSetState(StateType state)
+        {
+            if (states.ContainsKey(currentState))
             {
-                ExecuteBehaviour(GetCurrentStateOnExitBehaviours);
+                ExecuteBehaviour(GetCurrentOnExitBehaviour);
             }
             currentState = Convert.ToInt32(state);
 
-            if (behaviours.ContainsKey(currentState))
+            if (states.ContainsKey(currentState))
             {
-                ExecuteBehaviour(GetCurrentStateOnEnterBehaviours);
+                ExecuteBehaviour(GetCurrentOnEnterBehaviour);
             }
         }
 
-       
-
-        public void SetTransition(StateType originState, FlagType flag, StateType destinationState,
-            Action onTransition = null)
+        public void SetTransition(StateType originalState, FlagType flag, StateType destinationState, Action onTransition = null)
         {
-            transitions[Convert.ToInt32(originState), Convert.ToInt32(flag)] =
-                (Convert.ToInt32(destinationState), onTransition);
+            transitions[Convert.ToInt32(originalState), Convert.ToInt32(flag)] = (Convert.ToInt32(destinationState), onTransition);
         }
 
         public void Transition(Enum flag)
         {
-            if (transitions[currentState, Convert.ToInt32(flag)].destinationState != UNNASSSIGNED_TRANSITION)
+            if (states.ContainsKey(currentState))
             {
-                ExecuteBehaviour(GetCurrentStateOnExitBehaviours);
-
-                transitions[currentState, Convert.ToInt32(flag)].onTransition?.Invoke();
-
-                currentState = transitions[currentState, Convert.ToInt32(flag)].destinationState;
-
-                ExecuteBehaviour(GetCurrentStateOnEnterBehaviours);
+                ExecuteBehaviour(GetCurrentOnExitBehaviour);
+            }
+            if (transitions[Convert.ToInt32(currentState), Convert.ToInt32(flag)].destinationState != UNNASSIGNED_TRANSITION)
+            {
+                transitions[currentState, Convert.ToInt32(flag)].onTrnasition?.Invoke();
+                currentState = transitions[Convert.ToInt32(currentState), Convert.ToInt32(flag)].destinationState;
+                ExecuteBehaviour(GetCurrentOnEnterBehaviour);
             }
         }
 
         public void Tick()
         {
-            if (behaviours.ContainsKey(currentState))
+            if (states.ContainsKey(currentState))
             {
-                ExecuteBehaviour(GetCurrentStateTickBehaviours);
+                ExecuteBehaviour(GetCurrentTickBehaviour);
             }
         }
 
-        private void ExecuteBehaviour(BehavioursActions behavioursActions)
+        private void ExecuteBehaviour(BehaviourActions behaviourActions)
         {
-            if (behavioursActions.Equals(default(BehavioursActions)))
+            if (behaviourActions.Equals(default))
                 return;
 
             int executionOrder = 0;
 
-            while (behavioursActions.MainThreadBehaviour != null && behavioursActions.MainThreadBehaviour.Count > 0 ||
-                   behavioursActions.MultithreadablesBehaviour != null &&
-                    behavioursActions.MultithreadablesBehaviour.Count > 0)
+            while ((behaviourActions.MainThreadBehaviours != null && behaviourActions.MainThreadBehaviours.Count > 0) ||
+                    behaviourActions.MultiThreadableBehaviours != null && behaviourActions.MultiThreadableBehaviours.Count > 0)
             {
-                Task multithreadbleBehaviour = new Task(() =>
+                Task multithradableBehabiour = new Task(() =>
                 {
-                    if (behavioursActions.MultithreadablesBehaviour != null)
+                    if (behaviourActions.MultiThreadableBehaviours != null)
                     {
-                        if (behavioursActions.MultithreadablesBehaviour.ContainsKey(executionOrder))
+                        if (behaviourActions.MultiThreadableBehaviours.ContainsKey(executionOrder))
                         {
-                            Parallel.ForEach(behavioursActions.MultithreadablesBehaviour[executionOrder],
-                                parallelsOptions, (behaviours) => { behaviours?.Invoke(); });
-                            behavioursActions.MultithreadablesBehaviour.TryRemove(executionOrder, out _);
+                            Parallel.ForEach(behaviourActions.MultiThreadableBehaviours[executionOrder], ParallelOptions, (behaviour) =>
+                            {
+                                behaviour?.Invoke();
+                            });
+                            behaviourActions.MultiThreadableBehaviours.TryRemove(executionOrder, out _);
                         }
                     }
                 });
 
-                multithreadbleBehaviour.Start();
+                multithradableBehabiour.Start();
 
-                if (behavioursActions.MainThreadBehaviour != null)
+                if (behaviourActions.MainThreadBehaviours != null)
                 {
-                    if (behavioursActions.MainThreadBehaviour.ContainsKey(executionOrder))
+                    if (behaviourActions.MainThreadBehaviours.ContainsKey(executionOrder))
                     {
-                        foreach (Action behaviour in behavioursActions.MainThreadBehaviour[executionOrder])
+                        foreach (Action behaviour in behaviourActions.MainThreadBehaviours[executionOrder])
                         {
                             behaviour?.Invoke();
                         }
-
-                        behavioursActions.MainThreadBehaviour.Remove(executionOrder);
+                        behaviourActions.MainThreadBehaviours.Remove(executionOrder);
                     }
                 }
 
-                multithreadbleBehaviour.Wait();
-
+                multithradableBehabiour?.Wait();
                 executionOrder++;
             }
 
-            behavioursActions.TransitionBehaviour?.Invoke();
+            behaviourActions.TransitionBehaviour?.Invoke();
+        }
+
+        public void ValidateParameters(Type[] expectedParameters, Func<object[]> recievedParameters)
+        {
+            if (expectedParameters.Length == 0 && recievedParameters == null)
+                return;
+
+            List<Type> recievedParametersTypes = new List<Type>();
+            foreach (object parameter in recievedParameters.Invoke())
+            {
+                recievedParametersTypes.Add(parameter.GetType());
+            }
+
+            if (expectedParameters.Length != recievedParametersTypes.Count)
+            {
+                throw new ArgumentException("Numer of parameters different from expected");
+            }
+
+            for (int i = 0; i < expectedParameters.Length; i++)
+            {
+                if (!expectedParameters[i].IsAssignableFrom(recievedParametersTypes[i]))
+                {
+                    throw new InvalidCastException("Type " + recievedParametersTypes[i].Name
+                        + " cannot be assigned to " + expectedParameters[i].Name);
+                }
+            }
         }
     }
 }
