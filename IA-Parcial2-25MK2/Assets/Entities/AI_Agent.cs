@@ -1,10 +1,9 @@
 ﻿using MKFinal.FSM.Core;
+using MKFinal.Navigation.Graph;
 using IA_Library_MK2.NN;
-using IA_Library_MK2.Grid;
 using MKUtil;
 using IA_Library_MK2;
 using System;
-using System.Collections.Generic;
 
 namespace MKFinal.Entities
 {
@@ -35,22 +34,30 @@ namespace MKFinal.Entities
         protected FSM<States, Flags> fsm;
 
         public Simulation SM;
-
-        public MKGrid grid;
+        public Graph<MapNode> graph;
         public Vector2 position;
-
 
         public bool eaten = false;
         public int maxFood;
         public int currentFood;
         public bool canRepoduce = false;
 
+        protected Vector2 GraphDimensions
+        {
+            get
+            {
+                System.Numerics.Vector2 dimensions = graph.GetGraphDimensions();
+                return new Vector2((int)dimensions.X, (int)dimensions.Y);
+            }
+        }
+
         public AI_Agent()
         {
         }
-        public AI_Agent(Simulation sm, MKGrid g, NeuralNetwork main)
-        {   
-            grid = g;
+
+        public AI_Agent(Simulation sm, Graph<MapNode> graph, NeuralNetwork main)
+        {
+            this.graph = graph;
             SM = sm;
             stateBrain = main;
 
@@ -59,7 +66,6 @@ namespace MKFinal.Entities
         }
 
         public abstract void SetBrain(Genome genome, NeuralNetwork brain);
-
         public abstract void Reset();
         public abstract void Update(float deltaTime);
         public abstract void ChooseNextState(float[] outputs);

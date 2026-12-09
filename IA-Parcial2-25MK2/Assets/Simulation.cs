@@ -5,19 +5,23 @@ using System.IO;
 using System.Linq;
 using IA_Library_MK2.ECS;
 using IA_Library_MK2.Entities;
-using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
 using MKUtil;
-using UnityEngine;
+using MKFinal.Navigation.Graph;
+using MKFinal.World;
 
 namespace IA_Library_MK2
 {
     public class Simulation
     {
-        public MKGrid grid;
+        public Graph<MapNode> graph;
+
+        private const int WoodAmountPerNode = 5;
+        private int maxWoodNodes;
+
         GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
         int maxHerbivores = 40;
-        int maxCarnCount = 20;
+        int maxCarnCount = 15;
         int maxPlants;
 
 
@@ -72,10 +76,10 @@ namespace IA_Library_MK2
         List<NeuralData> epochData = new List<NeuralData>();
         private System.Random random = new System.Random();
 
-        public Simulation(MKGrid grid, int maxTurns, List<BrainModel> herbModels, List<BrainModel> carnModels = null,
-            List < BrainModel > scavModels = null)
+        public Simulation(Graph<MapNode> graph, int maxTurns, List<BrainModel> herbModels, List<BrainModel> carnModels = null,
+    List<BrainModel> scavModels = null)
         {
-            this.grid = grid;
+            this.graph = graph ?? throw new ArgumentNullException(nameof(graph));
             maxTurnsPerGen = maxTurns;
             this.herbModel = herbModels;
             this.carnModel = carnModels;
@@ -381,10 +385,11 @@ namespace IA_Library_MK2
             currentGeneration++;
             currentTurn = 0;
 
-            RecreatePlants();
+            RecreateWoodResources();
 
-            int worldWidth = Math.Max(1, (int)(grid.gridSize.x * grid.cellSize));
-            int worldHeight = Math.Max(1, (int)(grid.gridSize.y * grid.cellSize));
+            System.Numerics.Vector2 dimensions = graph.GetGraphDimensions();
+            int worldWidth = Math.Max(1, (int)dimensions.X);
+            int worldHeight = Math.Max(1, (int)dimensions.Y);
 
 
             int bottomMaxY = Math.Max(0, (int)(worldHeight / 4f) - 1);
@@ -651,35 +656,28 @@ namespace IA_Library_MK2
         }
         void CreateEntities()
         {
-            int worldWidth = Math.Max(1, (int)(grid.gridSize.x * grid.cellSize));
-            int worldHeight = Math.Max(1, (int)(grid.gridSize.y * grid.cellSize));
+            System.Numerics.Vector2 dimensions = graph.GetGraphDimensions();
+            int worldWidth = Math.Max(1, (int)dimensions.X);
+            int worldHeight = Math.Max(1, (int)dimensions.Y);
 
-            // Las plantas estan en el 50% central del mapa en Y (25-75%)
-            int minY = worldHeight / 4;
-            int maxY = (worldHeight * 3) / 4;
-            if (maxY <= minY)
-            {
-                minY = 0;
-                maxY = worldHeight;
-            }
-            maxPlants = maxHerbivores * 2;
-            for (int i = 0; i < maxPlants; i++)
-            {
-                MKUtil.Vector2 pos = new MKUtil.Vector2();
-                pos.x = random.Next(0, worldWidth);
- 
-                pos.y = random.Next(minY, maxY);
+            maxWoodNodes = maxHerbivores * 2;
+            CreateWoodResources();
 
-                Plant newPlant = new Plant(pos);
-                grid.AddPlant(newPlant);
-            }
-
-            //Spawn en banda 0-25% del mapa
             int bottomMaxY = Math.Max(0, (int)(worldHeight / 4f) - 1);
             for (int i = 0; i < maxHerbivores; i++)
             {
-                Herbivore newHerbivore = new Herbivore(this, grid, herbModel[0].CreateBrain(), herbModel[1].CreateBrain(), herbModel[3].CreateBrain(), herbModel[2].CreateBrain());
-                var spawn = RandomizePositionBetween(new MKUtil.Vector2(0, 0), new MKUtil.Vector2(worldWidth - 1, bottomMaxY));
+                Herbivore newHerbivore = new Herbivore(
+                    this,
+                    graph,
+                    herbModel[0].CreateBrain(),
+                    herbModel[1].CreateBrain(),
+                    herbModel[3].CreateBrain(),
+                    herbModel[2].CreateBrain());
+
+                MKUtil.Vector2 spawn = RandomizePositionBetween(
+                    new MKUtil.Vector2(0, 0),
+                    new MKUtil.Vector2(worldWidth - 1, bottomMaxY));
+
                 newHerbivore.position.x = spawn.x;
                 newHerbivore.position.y = spawn.y;
                 herbivores.Add(newHerbivore);
@@ -690,13 +688,21 @@ namespace IA_Library_MK2
                 herbEscapeBrain.Add(newHerbivore.moveToEscapeBrain);
             }
 
-            //Spawn en banda 75-100% del mapa
             int topMinY = Math.Max(0, (int)((worldHeight * 3f) / 4f));
             int topMaxY = Math.Max(0, worldHeight - 1);
             for (int i = 0; i < maxCarnCount; i++)
             {
-                Carnivore newCarnivore = new Carnivore(this, grid, carnModel[0].CreateBrain(), carnModel[1].CreateBrain(), carnModel[2].CreateBrain());
-                var spawn = RandomizePositionBetween(new MKUtil.Vector2(0, topMinY), new MKUtil.Vector2(worldWidth - 1, topMaxY));
+                Carnivore newCarnivore = new Carnivore(
+                    this,
+                    graph,
+                    carnModel[0].CreateBrain(),
+                    carnModel[1].CreateBrain(),
+                    carnModel[2].CreateBrain());
+
+                MKUtil.Vector2 spawn = RandomizePositionBetween(
+                    new MKUtil.Vector2(0, topMinY),
+                    new MKUtil.Vector2(worldWidth - 1, topMaxY));
+
                 newCarnivore.position.x = spawn.x;
                 newCarnivore.position.y = spawn.y;
                 carnivores.Add(newCarnivore);
@@ -704,7 +710,86 @@ namespace IA_Library_MK2
                 carnStateBrain.Add(newCarnivore.stateBrain);
                 carnMoveBrain.Add(newCarnivore.moveBrain);
                 carnEatBrain.Add(newCarnivore.eatBrain);
-            }           
+            }
+        }
+
+        private void CreateWoodResources()
+        {
+            System.Numerics.Vector2 dimensions = graph.GetGraphDimensions();
+            int worldHeight = Math.Max(1, (int)dimensions.Y);
+
+            int minY = worldHeight / 4;
+            int maxY = (worldHeight * 3) / 4;
+            if (maxY <= minY)
+            {
+                minY = 0;
+                maxY = worldHeight;
+            }
+
+            List<MapNode> candidates = new List<MapNode>();
+
+            foreach (MapNode node in graph.nodes)
+            {
+                System.Numerics.Vector2 coordinate = node.GetCoordinate();
+
+                if (node.IsBlocked() ||
+                    node.ResourceNode != null ||
+                    coordinate.Y < minY ||
+                    coordinate.Y >= maxY)
+                {
+                    continue;
+                }
+
+                bool hasWorkSpot = false;
+                foreach (MapNode neighbor in graph.GetNeighbors(node))
+                {
+                    if (!neighbor.IsBlocked())
+                    {
+                        hasWorkSpot = true;
+                        break;
+                    }
+                }
+
+                if (hasWorkSpot)
+                    candidates.Add(node);
+            }
+
+            for (int i = candidates.Count - 1; i > 0; i--)
+            {
+                int swapIndex = random.Next(i + 1);
+                MapNode temporary = candidates[i];
+                candidates[i] = candidates[swapIndex];
+                candidates[swapIndex] = temporary;
+            }
+
+            int resourceCount = Math.Min(maxWoodNodes, candidates.Count);
+            for (int i = 0; i < resourceCount; i++)
+            {
+                MapNode resourceMapNode = candidates[i];
+                List<MapNode> workSpots = new List<MapNode>();
+
+                foreach (MapNode neighbor in graph.GetNeighbors(resourceMapNode))
+                {
+                    if (!neighbor.IsBlocked())
+                        workSpots.Add(neighbor);
+                }
+
+                resourceMapNode.ResourceNode = new ResourceNode(
+                    ResourceKind.Wood,
+                    WoodAmountPerNode,
+                    workSpots);
+            }
+        }
+
+        private void RecreateWoodResources()
+        {
+            foreach (MapNode node in graph.nodes)
+            {
+                if (node.ResourceNode != null && node.ResourceNode.Kind == ResourceKind.Wood)
+                    node.ResourceNode = null;
+            }
+
+            CreateWoodResources();
         }
         private void CreateECSEntities()
         {
@@ -797,35 +882,6 @@ namespace IA_Library_MK2
 
         }
 
-        public MKUtil.Vector2 GetNearestPlantPosition(MKUtil.Vector2 position)
-        {
-
-            Plant resultPlant = grid.plants[0];
-            float num = (resultPlant.position.x - position.x) * (resultPlant.position.x - position.x) + (resultPlant.position.y - position.y) * (resultPlant.position.y - position.y);
-            foreach (Plant plant in grid.plants)
-            {
-                float num2 = (plant.position.x - position.x) * (plant.position.x - position.x) + (plant.position.y - position.y) * (plant.position.y - position.y);
-                if (num2 < num)
-                {
-                    num = num2;
-                    resultPlant = plant;
-                }
-            }
-
-            return resultPlant.position;
-        }
-        public Plant GetPlantByPosition(MKUtil.Vector2 position)
-        {
-            foreach (Plant plant in grid.plants)
-            {
-                if (plant.position.x == position.x && plant.position.y == position.y)
-                {
-                    return plant;
-                }
-            }
-            return null;
-        }
-
         public MKUtil.Vector2 GetNearestCarnivorePosition(MKUtil.Vector2 position)
         {
             Carnivore resultCarn = carnivores[0];
@@ -879,68 +935,6 @@ namespace IA_Library_MK2
             }
             return null;
         }
-        private void RandomizePlantsPositions()
-        {
-            if (grid.plants == null || grid.plants.Count == 0) return;
-
-            System.Random r = new System.Random();
-
-            int worldWidth = Math.Max(1, (int)(grid.gridSize.x * grid.cellSize));
-            int worldHeight = Math.Max(1, (int)(grid.gridSize.y * grid.cellSize));
-
-            // Central vertical band (25%..75%)
-            int minY = worldHeight / 4;
-            int maxY = (worldHeight * 3) / 4;
-            if (maxY <= minY)
-            {
-                minY = 0;
-                maxY = worldHeight;
-            }
-
-            foreach (var plant in grid.plants)
-            {
-                int x = r.Next(0, worldWidth);
-                int y = r.Next(minY, maxY);
-                plant.position = new MKUtil.Vector2(x, y);
-
-                plant.currentFood = plant.maxFood;
-            }
-        }
-
-        private void RecreatePlants()
-        {
-            if (grid.plants != null && grid.plants.Count > 0)
-            {
-                for (int i = grid.plants.Count - 1; i >= 0; i--)
-                {
-                    Plant p = grid.plants[i];
-                    grid.RemovePlant(p);
-                }
-            }
-
-            System.Random r = new System.Random();
-            int worldWidth = Math.Max(1, (int)(grid.gridSize.x * grid.cellSize));
-            int worldHeight = Math.Max(1, (int)(grid.gridSize.y * grid.cellSize));
-
-            // Central vertical band (25%..75%)
-            int minY = worldHeight / 4;
-            int maxY = (worldHeight * 3) / 4;
-            if (maxY <= minY)
-            {
-                minY = 0;
-                maxY = worldHeight;
-            }
-
-            for (int i = 0; i < maxPlants; i++)
-            {
-                MKUtil.Vector2 pos = new MKUtil.Vector2();
-                pos.x = r.Next(0, worldWidth);
-                pos.y = r.Next(minY, maxY);
-
-                Plant newPlant = new Plant(pos);
-                grid.AddPlant(newPlant);
-            }
-        }
 
         // Para randomizar posiciones dentro de un rectangulo definido por dos puntos
         public MKUtil.Vector2 RandomizePositionBetween(MKUtil.Vector2 a, MKUtil.Vector2 b)
@@ -961,16 +955,18 @@ namespace IA_Library_MK2
         // -----------------------
         // Save helpers
         // -----------------------
+#if UNITY_EDITOR
+        // Editor: persist under Unity's persistent data path
         private static string GetSaveRoot()
         {
-#if UNITY_EDITOR
-            // Editor: persist under Unity's persistent data path
-            return Application.persistentDataPath;
+
+            return "test";
+            //return Application.persistentDataPath;
+        }
 #else
             // Player build: keep using the executable directory
             return AppDomain.CurrentDomain.BaseDirectory;
 #endif
-        }
         private string GetRoleName(NeuralData nd)
         {
             if (nd == null) return "unknown";
@@ -1192,6 +1188,87 @@ namespace IA_Library_MK2
                 return position;
 
             return resultHerb.position;
+        }
+
+        public ResourceNode GetNearestWoodResourceNode(MKUtil.Vector2 position)
+        {
+            ResourceNode nearestResource = null;
+            double nearestDistanceSquared = double.MaxValue;
+
+            foreach (MapNode node in graph.nodes)
+            {
+                ResourceNode resource = node.ResourceNode;
+                if (resource == null ||
+                    resource.Kind != ResourceKind.Wood ||
+                    resource.IsDepleted)
+                {
+                    continue;
+                }
+
+                System.Numerics.Vector2 coordinate = node.GetCoordinate();
+                double deltaX = coordinate.X - position.x;
+                double deltaY = coordinate.Y - position.y;
+                double distanceSquared = deltaX * deltaX + deltaY * deltaY;
+
+                if (distanceSquared < nearestDistanceSquared)
+                {
+                    nearestDistanceSquared = distanceSquared;
+                    nearestResource = resource;
+                }
+            }
+
+            return nearestResource;
+        }
+
+        public MKUtil.Vector2 GetNearestWoodResourcePosition(MKUtil.Vector2 position)
+        {
+            MapNode nearestNode = GetNearestWoodResourceMapNode(position);
+            if (nearestNode == null)
+                return new MKUtil.Vector2(-1, -1);
+
+            System.Numerics.Vector2 coordinate = nearestNode.GetCoordinate();
+            return new MKUtil.Vector2((int)coordinate.X, (int)coordinate.Y);
+        }
+
+        public ResourceNode GetWoodResourceAtPosition(MKUtil.Vector2 position)
+        {
+            MapNode node = graph.GetNodeAt(
+                new System.Numerics.Vector2(position.x, position.y));
+
+            ResourceNode resource = node?.ResourceNode;
+            return resource != null && resource.Kind == ResourceKind.Wood
+                ? resource
+                : null;
+        }
+
+        private MapNode GetNearestWoodResourceMapNode(MKUtil.Vector2 position)
+        {
+            MapNode nearestNode = null;
+            double nearestDistanceSquared = double.MaxValue;
+
+            foreach (MapNode node in graph.nodes)
+            {
+                ResourceNode resource = node.ResourceNode;
+                if (resource == null ||
+                    resource.Kind != ResourceKind.Wood ||
+                    resource.IsDepleted)
+                {
+                    continue;
+                }
+
+                System.Numerics.Vector2 coordinate = node.GetCoordinate();
+                double deltaX = coordinate.X - position.x;
+                double deltaY = coordinate.Y - position.y;
+                double distanceSquared = deltaX * deltaX + deltaY * deltaY;
+
+                if (distanceSquared < nearestDistanceSquared)
+                {
+                    nearestDistanceSquared = distanceSquared;
+                    nearestNode = node;
+                }
+            }
+
+            return nearestNode;
         }
     }
 }

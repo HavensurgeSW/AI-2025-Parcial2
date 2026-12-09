@@ -1,35 +1,53 @@
 using System.Numerics;
+using MKFinal.World;
 
 namespace MKFinal.Navigation.Graph
 {
     public class MapNode : INode, INode<Vector2>
     {
         public NodeTerrain Terrain { get; private set; }
-        public NodeResource Resource { get; set; }
+        public ResourceNode ResourceNode { get; set; }
         public int OccupantCount { get; private set; }
 
         private Vector2 coordinate;
 
-        public MapNode() { }
-
-        public MapNode(Vector2 coord, NodeTerrain terrain, NodeResource resource = NodeResource.None)
+        public MapNode()
         {
-            coordinate = coord;
-            Terrain = terrain;
-            Resource = resource;
         }
 
-        public void SetCoordinate(Vector2 coordinateType) => coordinate = coordinateType;
-        public Vector2 GetCoordinate() => coordinate;
+        public MapNode(Vector2 coordinate, NodeTerrain terrain, ResourceNode resourceNode = null)
+        {
+            this.coordinate = coordinate;
+            Terrain = terrain;
+            ResourceNode = resourceNode;
+        }
 
-        public bool IsPlains()   => Terrain == NodeTerrain.Plains;
+        public void SetCoordinate(Vector2 coordinate)
+        {
+            this.coordinate = coordinate;
+        }
+
+        public Vector2 GetCoordinate()
+        {
+            return coordinate;
+        }
+
+        public bool IsPlains() => Terrain == NodeTerrain.Plains;
         public bool IsLake() => Terrain == NodeTerrain.Water;
         public bool IsMountain() => Terrain == NodeTerrain.Mountain;
-        public bool IsDesert()   => Terrain == NodeTerrain.Desert;
-        public bool IsBlocked()  => Terrain == NodeTerrain.Water;
+        public bool IsDesert() => Terrain == NodeTerrain.Desert;
+        public bool IsBlocked() => Terrain == NodeTerrain.Water;
 
-        public void AddOccupant()    => OccupantCount++;
-        public void RemoveOccupant() { if (OccupantCount > 0) OccupantCount--; }
+        public void AddOccupant()
+        {
+            OccupantCount++;
+        }
+
+        public void RemoveOccupant()
+        {
+            if (OccupantCount > 0)
+                OccupantCount--;
+        }
     }
 
     public enum NodeTerrain
@@ -38,13 +56,6 @@ namespace MKFinal.Navigation.Graph
         Mountain,
         Desert,
         Water
-    }
-
-    public enum NodeResource
-    {
-        None,
-        GoldMine,
-        Tree
     }
 
     public interface INode

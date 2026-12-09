@@ -1,4 +1,5 @@
 ﻿using MKFinal.FSM.Core;
+using MKFinal.World;
 using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
 using MKUtil;
@@ -35,7 +36,7 @@ namespace IA_Library_MK2.Entities
             Vector2 nearFoodPos = (Vector2)parameters[2];
             var onMove = parameters[3] as Action<Vector2>;
             Action askForTransition = parameters[4] as Action;
-            Plant plant = parameters[5] as Plant;
+            ResourceNode resource = parameters[5] as ResourceNode;
             Vector2 mapSize = (Vector2)parameters[6];
             Herbivore herb = parameters.Length > 7 ? parameters[7] as Herbivore : null;
 
@@ -132,87 +133,96 @@ namespace IA_Library_MK2.Entities
 
     public class HerbEating : State
     {
-        NeuralNetwork brain;
+    private NeuralNetwork brain;
 
-        public override BehaviourActions GetOnEnterBehaviours(params object[] parameters)
+    public override BehaviourActions GetOnEnterBehaviours(params object[] parameters)
+    {
+        brain = parameters[0] as NeuralNetwork;
+        Simulation simulation = parameters.Length > 1 ? parameters[1] as Simulation : null;
+        simulation?.SetBrainActive(brain, true);
+        return default;
+    }
+
+    public override BehaviourActions GetOnTickBehaviours(params object[] parameters)
+    {
+        float[] outputs = parameters[0] as float[];
+        Vector2 position = (Vector2)parameters[1];
+        Vector2 resourcePosition = (Vector2)parameters[2];
+        ResourceNode resource = parameters[3] as ResourceNode;
+        Action askForTransition = parameters.Length > 4 ? parameters[4] as Action : null;
+        Herbivore herbivore = parameters.Length > 5 ? parameters[5] as Herbivore : null;
+        int harvestGoal = parameters.Length > 6 ? (int)parameters[6] : 0;
+
+        BehaviourActions behaviour = new BehaviourActions();
+        behaviour.AddMultiThreadableBehaviour(0, () =>
         {
-            brain = parameters[0] as NeuralNetwork;
-            Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
-            sim?.SetBrainActive(brain, true);
-            return default;
-        }
+            if (herbivore == null)
+                return;
 
-        public override BehaviourActions GetOnTickBehaviours(params object[] parameters)
-        {
-            // parameters: outputs, position, nearFoodPos, plant, askForTransition, herbivore, maxEating
-            float[] outputs = parameters[0] as float[];
-            Vector2 position = (Vector2)parameters[1];
-            Vector2 nearFoodPos = (Vector2)parameters[2];
-            Plant plant = parameters[3] as Plant;
-            Action askForTransition = parameters.Length > 4 ? parameters[4] as Action : null;
-            Herbivore herb = parameters.Length > 5 ? parameters[5] as Herbivore : null;
-            int maxEating = parameters.Length > 6 ? (int)parameters[6] : 0;
-
-            BehaviourActions behaviour = new BehaviourActions();
-            behaviour.AddMultiThreadableBehaviour(0, () =>
+            if (resource == null || resource.IsDepleted)
             {
-                if (plant == null || plant.isDepleted) return;
+                herbivore.ReturnToResourceSearch();
+                return;
+            }
 
+            if (!ReferenceEquals(herbivore.currentResourceBeingHarvested, resource))
+            {
+                herbivore.currentResourceBeingHarvested = resource;
+                herbivore.eatingCounter = 0;
 
-                if (herb.currentPlantBeingEaten == null || herb.currentPlantBeingEaten != plant)
+                if (position.x != resourcePosition.x || position.y != resourcePosition.y)
                 {
-                    herb.currentPlantBeingEaten = plant;
-                    herb.eatingCounter = 0;
+                    herbivore.ReturnToResourceSearch();
+                    return;
+                }
+            }
+
+            if (outputs == null || outputs.Length == 0)
+                return;
+
+            if (outputs[0] >= 0f &&
+                position.x == resourcePosition.x &&
+                position.y == resourcePosition.y &&
+                !herbivore.hasEaten)
+            {
+                if (resource.Extract(1) <= 0)
+                {
+                    herbivore.ReturnToResourceSearch();
+                    return;
                 }
 
-                if (outputs[0] >= 0f)
+                herbivore.eatingCounter++;
+                brain.fitnessReward += 20f;
+                herbivore.canRepoduce = true;
+
+                if (herbivore.eatingCounter >= harvestGoal)
                 {
-
-                    if (position.x == nearFoodPos.x && position.y == nearFoodPos.y && !herb.hasEaten && !plant.isDepleted)
-                    {
-                        plant.Eat(1);
-                        herb.eatingCounter++;
-                        brain.fitnessReward += 20;
-                        herb.canRepoduce = true;
-
-                        if (herb.eatingCounter >= maxEating)
-                        {
-                            herb.hasEaten = true;
-                            herb.movedAfterEatingRewarded = false;
-                            brain.fitnessReward += 30;
-
-                            askForTransition?.Invoke();
-                            herb.eatingCounter = 0;
-                        }
-                    }
-                    else if (herb.hasEaten || (position.x != nearFoodPos.x && position.y != nearFoodPos.y))
-                    {
-                        brain.fitnessMultiplier -= 0.05f;
-                    }
+                    herbivore.hasEaten = true;
+                    herbivore.movedAfterEatingRewarded = false;
+                    brain.fitnessReward += 30f;
+                    herbivore.eatingCounter = 0;
+                    askForTransition?.Invoke();
                 }
-                else
-                {
-                    if (position.x != nearFoodPos.x && position.y == nearFoodPos.y && !herb.hasEaten)
-                    {
-                        brain.fitnessMultiplier -= 0.05f;
-                    }
-                    else if (herb.hasEaten)
-                    {
-                        brain.fitnessMultiplier += 0.10f;
-                        // optionally ask for transition if already eaten
-                        askForTransition?.Invoke();
-                    }
-                }
-            });
-            return behaviour;
-        }
 
-        public override BehaviourActions GetOnExitBehaviours(params object[] parameters)
-        {
-            Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
-            sim?.SetBrainActive(brain, false);
-            return default;
-        }
+                if (resource.IsDepleted)
+                    herbivore.ReturnToResourceSearch();
+            }
+            else if (herbivore.hasEaten)
+            {
+                brain.fitnessMultiplier += 0.1f;
+                askForTransition?.Invoke();
+            }
+        });
+
+        return behaviour;
+    }
+
+    public override BehaviourActions GetOnExitBehaviours(params object[] parameters)
+    {
+        Simulation simulation = parameters.Length > 1 ? parameters[1] as Simulation : null;
+        simulation?.SetBrainActive(brain, false);
+        return default;
+    }
     }
 
     public class HerbEscape : State

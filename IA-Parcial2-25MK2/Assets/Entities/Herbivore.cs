@@ -6,6 +6,8 @@ using MKUtil;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using MKFinal.Navigation.Graph;
+using MKFinal.World;
 
 namespace IA_Library_MK2.Entities
 {
@@ -21,7 +23,10 @@ namespace IA_Library_MK2.Entities
 
         private MKUtil.Vector2 nearestFoodPosition;
         private MKUtil.Vector2 nearestEnemyPosition;
-        private Plant nearestFood;
+        private ResourceNode nearestWoodResource;
+
+        public int eatingCounter = 0;
+        public ResourceNode currentResourceBeingHarvested = null;
 
         // Die after 2 hits per spec
         public int lives = 2;
@@ -33,9 +38,6 @@ namespace IA_Library_MK2.Entities
 
         public bool movedAfterEatingRewarded = false;
 
-        public int eatingCounter = 0;
-        public Plant currentPlantBeingEaten = null;
-
         private readonly object damageLock = new object();
 
         public Herbivore() : base()
@@ -43,14 +45,18 @@ namespace IA_Library_MK2.Entities
 
         }
 
-        public Herbivore(Simulation sm, MKGrid grid, NeuralNetwork StateBrain, NeuralNetwork moveToFoodBrain, NeuralNetwork moveToEscapeBrain, NeuralNetwork eatBrain) : base(sm, grid, StateBrain)
+        public Herbivore(
+            Simulation sm,
+            Graph<MapNode> graph,
+            NeuralNetwork StateBrain,
+            NeuralNetwork moveToFoodBrain,
+            NeuralNetwork moveToEscapeBrain,
+            NeuralNetwork eatBrain) : base(sm, graph, StateBrain)
         {
-            SM = sm;
-            this.grid = grid;
             nearestFoodPosition = new MKUtil.Vector2(0, 0);
 
             this.stateBrain = StateBrain;
-            SM.SetBrainActive(this.stateBrain, true);
+            SM.SetBrainActive(stateBrain, true);
             this.moveFoodBrain = moveToFoodBrain;
             this.moveToEscapeBrain = moveToEscapeBrain;
             this.eatBrain = eatBrain;
@@ -62,9 +68,16 @@ namespace IA_Library_MK2.Entities
             fsm.AddState<HerbMoveToFood>(
                 States.MoveToFood,
                 onEnterParameters: () => new object[] { moveFoodBrain, SM },
-                onTickParameters: () => new object[] 
+                onTickParameters: () => new object[]
                 {
-                    moveFoodBrain.outputs, position, nearestFoodPosition, onMove, onTransitionCriteriaMet, nearestFood, grid.gridSize, this
+                    moveFoodBrain.outputs,
+                    position,
+                    nearestFoodPosition,
+                    onMove,
+                    onTransitionCriteriaMet,
+                    nearestWoodResource,
+                    GraphDimensions,
+                    this
                 },
                 onExitParameters: () => new object[] { moveFoodBrain, SM }
             );
@@ -72,13 +85,12 @@ namespace IA_Library_MK2.Entities
             fsm.AddState<HerbEating>(
                 States.Eating,
                 onEnterParameters: () => new object[] { eatBrain, SM },
-                // pass the Herbivore instance so the state can persist the eatingCounter and currentPlantBeingEaten
                 onTickParameters: () => new object[]
                 {
-                    this.eatBrain.outputs,
+                    eatBrain.outputs,
                     position,
                     nearestFoodPosition,
-                    nearestFood,
+                    nearestWoodResource,
                     onTransitionCriteriaMet,
                     this,
                     maxFood
@@ -89,19 +101,22 @@ namespace IA_Library_MK2.Entities
             fsm.AddState<HerbEscape>(
                 States.MoveEscape,
                 onEnterParameters: () => new object[] { moveToEscapeBrain, SM },
-                onTickParameters: () => new object[] 
+                onTickParameters: () => new object[]
                 {
-                    moveToEscapeBrain.outputs, position, nearestEnemyPosition, onMove, onTransitionCriteriaMet, grid.gridSize
+                    moveToEscapeBrain.outputs,
+                    position,
+                    nearestEnemyPosition,
+                    onMove,
+                    onTransitionCriteriaMet,
+                    GraphDimensions
                 },
                 onExitParameters: () => new object[] { moveToEscapeBrain, SM }
             );
 
             fsm.SetTransition(States.MoveToFood, Flags.OnTransitionEat, States.Eating);
             fsm.SetTransition(States.MoveToFood, Flags.OnTransitionMoveEscape, States.MoveEscape);
-
             fsm.SetTransition(States.Eating, Flags.OnTransitionMoveEscape, States.MoveEscape);
             fsm.SetTransition(States.Eating, Flags.OnTransitionMoveToEat, States.MoveToFood);
-
             fsm.SetTransition(States.MoveEscape, Flags.OnTransitionMoveToEat, States.MoveToFood);
             fsm.SetTransition(States.MoveEscape, Flags.OnTransitionEat, States.Eating);
 
@@ -187,16 +202,18 @@ namespace IA_Library_MK2.Entities
 
         public override void MoveTo(MKUtil.Vector2 direction)
         {
-            // Freeze movement for first N generations as configured in Simulation
             if (SM != null && SM.IsHerbivoreMovementFrozen)
-            {
                 return;
-            }
 
-            int newX = position.x + direction.x;
-            int newY = position.y + direction.y;
-            newX = MKUtil.MKMath.Clamp(newX, 0, Math.Max(0, (int)grid.gridSize.x - 1));
-            newY = MKUtil.MKMath.Clamp(newY, 0, Math.Max(0, (int)grid.gridSize.y - 1));
+            MKUtil.Vector2 dimensions = GraphDimensions;
+            int newX = MKUtil.MKMath.Clamp(position.x + direction.x, 0, Math.Max(0, dimensions.x - 1));
+            int newY = MKUtil.MKMath.Clamp(position.y + direction.y, 0, Math.Max(0, dimensions.y - 1));
+
+            MapNode destination = graph.GetNodeAt(
+                new System.Numerics.Vector2(newX, newY));
+
+            if (destination == null || destination.IsBlocked())
+                return;
 
             position = new MKUtil.Vector2(newX, newY);
         }
@@ -207,9 +224,8 @@ namespace IA_Library_MK2.Entities
             hasEaten = false;
             eaten = false;
             currentFood = 0;
-
             eatingCounter = 0;
-            currentPlantBeingEaten = null;  
+            currentResourceBeingHarvested = null;
 
             moveFoodBrain?.ResetFitness();
             moveToEscapeBrain?.ResetFitness();
@@ -218,7 +234,6 @@ namespace IA_Library_MK2.Entities
 
             canBeEatenByCarn = false;
             canBeEatenByScav = false;
-
             movedAfterEatingRewarded = false;
             canRepoduce = false;
 
@@ -257,8 +272,8 @@ namespace IA_Library_MK2.Entities
         public override void SettingBrainUpdate(float deltaTime)
         {
             nearestEnemyPosition = SM.GetNearestCarnivorePosition(position);
-            nearestFoodPosition = SM.GetNearestPlantPosition(position);
-            nearestFood = grid.GetPlantAtCoord(nearestFoodPosition);
+            nearestFoodPosition = SM.GetNearestWoodResourcePosition(position);
+            nearestWoodResource = SM.GetWoodResourceAtPosition(nearestFoodPosition);
 
             StateBrainUpdate();
             MoveBrainUpdate();
@@ -313,17 +328,19 @@ namespace IA_Library_MK2.Entities
         }
         public override MKUtil.Vector2 GetNearestFoodPosition()
         {
-            return SM.GetNearestPlantPosition(position);
-        }
-
-        public void SetNearestPlant(Plant plant)
-        {
-            nearestFood = plant;
+            return nearestFoodPosition;
         }
 
         public void SetNearestPlantPosition(MKUtil.Vector2 pos)
         {
             nearestFoodPosition = pos;
+        }
+
+        public void ReturnToResourceSearch()
+        {
+            currentResourceBeingHarvested = null;
+            eatingCounter = 0;
+            fsm.Transition(Flags.OnTransitionMoveToEat);
         }
     }
 }

@@ -1,60 +1,52 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Numerics;
-using System;
-using System.Net.NetworkInformation;
 
 namespace MKFinal.Navigation.Graph
 {
     public class Graph<NodeType>
-    where NodeType : INode<Vector2>, INode, new()
+        where NodeType : INode<Vector2>, INode, new()
     {
         public List<NodeType> nodes = new List<NodeType>();
-        int sizeX = 10;
-        int sizeY = 10;
+
+        private int sizeX = 10;
+        private int sizeY = 10;
 
         public Graph()
+            : this(10, 10)
         {
-            for (int i = 0; i < sizeX; i++)
-            {
-                for (int j = 0; j < sizeY; j++)
-                {
-                    NodeType node = new NodeType();
-                    node.SetCoordinate(new Vector2(i, j));
-                    nodes.Add(node);      
-                    
-                }
-            }
         }
 
         public Graph(int width, int height)
         {
             sizeX = width;
             sizeY = height;
-            for (int i = 0; i < width; i++)
+
+            for (int x = 0; x < width; x++)
             {
-                for (int j = 0; j < height; j++)
+                for (int y = 0; y < height; y++)
                 {
                     NodeType node = new NodeType();
-                    node.SetCoordinate(new Vector2(i, j));
-                    nodes.Add(node);      
-                    
+                    node.SetCoordinate(new Vector2(x, y));
+                    nodes.Add(node);
                 }
             }
         }
 
-        public NodeType GetNodeAt(Vector2 coord)
+        public NodeType GetNodeAt(Vector2 coordinate)
         {
-            foreach (var node in nodes)
+            foreach (NodeType node in nodes)
             {
-                if (node.GetCoordinate().Equals(coord))
+                if (node.GetCoordinate().Equals(coordinate))
                     return node;
             }
+
             return default;
         }
 
         public List<MapNode> GetNeighbors(MapNode node)
         {
-            var neighbors = new List<MapNode>();
+            List<MapNode> neighbors = new List<MapNode>();
 
             if (node == null)
                 return neighbors;
@@ -80,12 +72,15 @@ namespace MKFinal.Navigation.Graph
         }
 
         public static Graph<MapNode> BuildMapFromArray(int[,] map)
-        { 
-            var graph = new Graph<MapNode>();
-            graph.nodes.Clear();
+        {
+            if (map == null)
+                throw new ArgumentNullException(nameof(map));
 
             int height = map.GetLength(0);
             int width = map.GetLength(1);
+
+            Graph<MapNode> graph = new Graph<MapNode>(width, height);
+            graph.nodes.Clear();
 
             for (int row = 0; row < height; row++)
             {
@@ -97,7 +92,7 @@ namespace MKFinal.Navigation.Graph
                         1 => NodeTerrain.Mountain,
                         2 => NodeTerrain.Desert,
                         3 => NodeTerrain.Water,
-                        _ => NodeTerrain.Plains       
+                        _ => NodeTerrain.Plains
                     };
 
                     graph.nodes.Add(
@@ -107,7 +102,9 @@ namespace MKFinal.Navigation.Graph
 
             return graph;
         }
-        public Vector2 GetGraphDimensions() { 
+
+        public Vector2 GetGraphDimensions()
+        {
             return new Vector2(sizeX, sizeY);
         }
     }

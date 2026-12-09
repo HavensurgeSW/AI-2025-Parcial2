@@ -4,6 +4,7 @@ using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
 using MKFinal.Entities;
 using MKFinal.FSM.Core;
+using MKFinal.Navigation.Graph;
 using MKUtil;
 using System;
 using System.Collections.Generic;
@@ -27,14 +28,19 @@ public class Carnivore : AI_Agent
     public int eatenCount = 0;
     public int killsCount = 0; 
 
-    public Carnivore(Simulation sm, MKGrid grid, NeuralNetwork stateBrain, NeuralNetwork moveBrain, NeuralNetwork eatBrain) : base(sm, grid, stateBrain)
+    public Carnivore(
+        Simulation sm,
+        Graph<MapNode> graph,
+        NeuralNetwork stateBrain,
+        NeuralNetwork moveBrain,
+        NeuralNetwork eatBrain) : base(sm, graph, stateBrain)
     {
-        SM = sm;
-        this.grid = grid;
         this.stateBrain = stateBrain;
         this.moveBrain = moveBrain;
         this.eatBrain = eatBrain;
-        position = new MKUtil.Vector2(0, grid.gridSize.y - 1);
+
+        MKUtil.Vector2 dimensions = GraphDimensions;
+        position = new MKUtil.Vector2(0, dimensions.y - 1);
         NearestHerbPosition = new MKUtil.Vector2(0, 0);
         NearestHerb = new Herbivore();
 
@@ -43,7 +49,14 @@ public class Carnivore : AI_Agent
             onEnterParameters: () => new object[] { this.moveBrain, SM },
             onTickParameters: () => new object[]
             {
-                moveBrain.outputs, position, NearestHerbPosition, (Action<MKUtil.Vector2>)MoveTo, grid.gridSize, NearestHerb, this, (Action)AskForTransition
+                moveBrain.outputs,
+                position,
+                NearestHerbPosition,
+                (Action<MKUtil.Vector2>)MoveTo,
+                GraphDimensions,
+                NearestHerb,
+                this,
+                (Action)AskForTransition
             },
             onExitParameters: () => new object[] { SM }
         );
@@ -53,14 +66,18 @@ public class Carnivore : AI_Agent
             onEnterParameters: () => new object[] { this.eatBrain, SM },
             onTickParameters: () => new object[]
             {
-                eatBrain.outputs, position, NearestHerbPosition, this, NearestHerb, (Action)AskForTransition
+                eatBrain.outputs,
+                position,
+                NearestHerbPosition,
+                this,
+                NearestHerb,
+                (Action)AskForTransition
             },
             onExitParameters: () => new object[] { SM }
         );
 
         fsm.SetTransition(States.MoveToFood, Flags.OnTransitionEat, States.Eating);
         fsm.SetTransition(States.Eating, Flags.OnTransitionMoveToEat, States.MoveToFood);
-
         fsm.ForceSetState(States.MoveToFood);
     }
 
@@ -108,10 +125,16 @@ public class Carnivore : AI_Agent
 
     public override void MoveTo(MKUtil.Vector2 direction)
     {
-        int newX = position.x + direction.x;
-        int newY = position.y + direction.y;
-        newX = MKUtil.MKMath.Clamp(newX, 0, Math.Max(0, (int)grid.gridSize.x - 1));
-        newY = MKUtil.MKMath.Clamp(newY, 0, Math.Max(0, (int)grid.gridSize.y - 1));
+        MKUtil.Vector2 dimensions = GraphDimensions;
+        int newX = MKUtil.MKMath.Clamp(position.x + direction.x, 0, Math.Max(0, dimensions.x - 1));
+        int newY = MKUtil.MKMath.Clamp(position.y + direction.y, 0, Math.Max(0, dimensions.y - 1));
+
+        MapNode destination = graph.GetNodeAt(
+            new System.Numerics.Vector2(newX, newY));
+
+        if (destination == null || destination.IsBlocked())
+            return;
+
         position = new MKUtil.Vector2(newX, newY);
     }
 

@@ -1,79 +1,84 @@
 using IA_Library_MK2;
 using IA_Library_MK2.Entities;
-using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
+using MKFinal.Navigation.Graph;
+using MKFinal.World;
 using System.Collections.Generic;
-
 using UnityEngine;
-
+using UnityEngine.Serialization;
 
 public class GameManager : MonoBehaviour
 {
-    Simulation simulation;
+    private Simulation simulation;
+    private Graph<MapNode> graph;
 
-    [SerializeField] Vector2Int gridSize = new Vector2Int(100, 100);
-    [SerializeField] float cellSize = 1.0f;
+    [SerializeField] private Vector2Int gridSize = new Vector2Int(100, 100);
+    [SerializeField] private float cellSize = 1.0f;
+    [SerializeField] private int maxTurnsPerGen = 100;
 
-    [SerializeField] int maxTurnsPerGen = 100;
+    [SerializeField] private Mesh cube;
+    [SerializeField] private Mesh sphere;
+    [SerializeField] private Mesh capsule;
+    [SerializeField] private Material herbMaterial;
+    [SerializeField] private Material happyHerbMaterial;
+    [SerializeField] private Material carcassMaterial;
+    [SerializeField, FormerlySerializedAs("plantMaterial")]
+    private Material woodMaterial;
+    [SerializeField] private Material carnMaterial;
+    [SerializeField] private Material scavMaterial;
 
-    [SerializeField] Mesh cube;
-    [SerializeField] Mesh sphere;
-    [SerializeField] Mesh capsule;
-    [SerializeField] Material herbMaterial;
-    [SerializeField] Material happyHerbMaterial;
-    [SerializeField] Material carcassMaterial;
-    [SerializeField] Material plantMaterial;
-    [SerializeField] Material carnMaterial;
-    [SerializeField] Material scavMaterial;
+    [SerializeField] private TMPro.TextMeshProUGUI generationText;
+    [SerializeField] private TMPro.TextMeshProUGUI turnText;
 
-    [SerializeField] TMPro.TextMeshProUGUI generationText;
-    [SerializeField] TMPro.TextMeshProUGUI turnText;
+    private BrainModel herbStateBrain;
+    private BrainModel herbMoveBrain;
+    private BrainModel herbEscapeBrain;
+    private BrainModel herbEatBrain;
 
-    BrainModel herbStateBrain;
-    BrainModel herbMoveBrain;
-    BrainModel herbEscapeBrain;
-    BrainModel herbEatBrain;
-
-    BrainModel carnStateBrain;
-    BrainModel carnMoveBrain;
-    BrainModel carnEatBrain;
+    private BrainModel carnStateBrain;
+    private BrainModel carnMoveBrain;
+    private BrainModel carnEatBrain;
 
     public float herbBias = 0f;
     public float herbP = 1.0f;
-
     public float carnBias = 0f;
     public float carnP = 1.0f;
 
-
-    bool run = true;
+    private bool run = true;
 
     private void Awake()
     {
         Application.runInBackground = true;
-        MKGrid grid = new MKGrid(ConvertToMKVec2(gridSize), cellSize);
+
+        graph = new Graph<MapNode>(
+            Mathf.Max(1, gridSize.x),
+            Mathf.Max(1, gridSize.y));
 
         herbStateBrain = new BrainModel(7, new int[] { }, 3, herbBias, 0.5f);
         herbMoveBrain = new BrainModel(4, new int[] { 3, 3 }, 5, herbBias, herbP);
-        herbEatBrain = new BrainModel(5, new int[] {5,5 }, 5, herbBias, herbP);
+        herbEatBrain = new BrainModel(5, new int[] { 5, 5 }, 5, herbBias, herbP);
         herbEscapeBrain = new BrainModel(4, new int[] { 3, 3 }, 5, herbBias, herbP);
 
         carnStateBrain = new BrainModel(5, new int[] { }, 2, carnBias, carnP);
         carnMoveBrain = new BrainModel(4, new int[] { 3, 3 }, 5, carnBias, carnP);
         carnEatBrain = new BrainModel(5, new int[] { 2 }, 2, carnBias, carnP);
 
+        List<BrainModel> herbData = new List<BrainModel>
+        {
+            herbStateBrain,
+            herbMoveBrain,
+            herbEscapeBrain,
+            herbEatBrain
+        };
 
-        List<BrainModel> herbData = new List<BrainModel>();
-        herbData.Add(herbStateBrain);
-        herbData.Add(herbMoveBrain);
-        herbData.Add(herbEscapeBrain);
-        herbData.Add(herbEatBrain);
+        List<BrainModel> carnData = new List<BrainModel>
+        {
+            carnStateBrain,
+            carnMoveBrain,
+            carnEatBrain
+        };
 
-        List<BrainModel> carnData = new List<BrainModel>();
-        carnData.Add(carnStateBrain);
-        carnData.Add(carnMoveBrain);
-        carnData.Add(carnEatBrain);
-
-        simulation = new Simulation(grid, maxTurnsPerGen, herbData, carnData);
+        simulation = new Simulation(graph, maxTurnsPerGen, herbData, carnData);
     }
 
     private void Update()
@@ -87,75 +92,108 @@ public class GameManager : MonoBehaviour
         if (run)
             simulation.UpdateSimulation(Time.deltaTime);
 
+        if (generationText != null)
+            generationText.text = $"Generation: {simulation.currentGeneration}";
 
-        generationText.text = $"Generation: {simulation.currentGeneration}";
-        turnText.text = $"Turn: {simulation.currentTurn}/{maxTurnsPerGen}";
-
+        if (turnText != null)
+            turnText.text = $"Turn: {simulation.currentTurn}/{maxTurnsPerGen}";
     }
 
     private void OnRenderObject()
     {
+        if (simulation == null || graph == null)
+            return;
+
         DrawEntities();
     }
 
     private void DrawEntities()
     {
-        foreach (Plant plant in simulation.grid.plants)
+        foreach (MapNode node in graph.nodes)
         {
-            if (!plant.isDepleted)
-                DrawSquare(new Vector3(plant.position.x, plant.position.y, 0), plantMaterial, 1);
+            ResourceNode resource = node.ResourceNode;
+            if (resource == null ||
+                resource.Kind != ResourceKind.Wood ||
+                resource.IsDepleted)
+            {
+                continue;
+            }
+
+            System.Numerics.Vector2 coordinate = node.GetCoordinate();
+            DrawSquare(
+                GridToWorld(coordinate.X, coordinate.Y),
+                woodMaterial,
+                cellSize);
         }
 
         foreach (Herbivore agent in simulation.herbivores)
         {
+            Vector3 position = GridToWorld(agent.position.x, agent.position.y);
+
             if (agent.canBeEatenByScav)
             {
-                DrawSquare(new Vector3(agent.position.x, agent.position.y, 0), carcassMaterial, 1);
-                continue;
-            }            
+                DrawSquare(position, carcassMaterial, cellSize);
+            }
             else if (agent.hasEaten)
             {
-                DrawSquare(new Vector3(agent.position.x, agent.position.y, 0), happyHerbMaterial, 1);
+                DrawSquare(position, happyHerbMaterial, cellSize);
             }
             else
             {
-                DrawSquare(new Vector3(agent.position.x, agent.position.y, 0), herbMaterial, 1);
+                DrawSquare(position, herbMaterial, cellSize);
             }
         }
 
         foreach (Carnivore agent in simulation.carnivores)
         {
-            DrawCapsule(new Vector3(agent.position.x, agent.position.y, 0), carnMaterial,
-                new Vector3(1f, 0.5f, 1f));
+            DrawCapsule(
+                GridToWorld(agent.position.x, agent.position.y),
+                carnMaterial,
+                new Vector3(cellSize, cellSize * 0.5f, cellSize));
         }
     }
 
-    private void DrawSquare(Vector3 position, Material color, float squareSize)
+    private Vector3 GridToWorld(float x, float y)
     {
-        color.SetPass(0);
-        Matrix4x4 matrix =
-            Matrix4x4.TRS(position, Quaternion.identity, new Vector3(squareSize, squareSize, squareSize));
+        return new Vector3(x * cellSize, y * cellSize, 0f);
+    }
+
+    private void DrawSquare(Vector3 position, Material material, float squareSize)
+    {
+        if (material == null || cube == null)
+            return;
+
+        material.SetPass(0);
+        Matrix4x4 matrix = Matrix4x4.TRS(
+            position,
+            Quaternion.identity,
+            new Vector3(squareSize, squareSize, squareSize));
+
         Graphics.DrawMeshNow(cube, matrix);
     }
 
     private void DrawSphere(Vector3 position, Material material, float radius)
     {
+        if (material == null || sphere == null)
+            return;
+
         material.SetPass(0);
-        Matrix4x4 matrix = Matrix4x4.TRS(position, Quaternion.identity, new Vector3(radius, radius, radius));
+        Matrix4x4 matrix = Matrix4x4.TRS(
+            position,
+            Quaternion.identity,
+            new Vector3(radius, radius, radius));
+
         Graphics.DrawMeshNow(sphere, matrix);
     }
 
     private void DrawCapsule(Vector3 position, Material material, Vector3 scale)
     {
+        if (material == null || capsule == null)
+            return;
+
         material.SetPass(0);
         Matrix4x4 matrix = Matrix4x4.TRS(position, Quaternion.identity, scale);
         Graphics.DrawMeshNow(capsule, matrix);
-    }
-
-
-    MKUtil.Vector2 ConvertToMKVec2(Vector2Int vec)
-    {
-        return new MKUtil.Vector2(vec.x, vec.y);
     }
 
     public void SaveGeneration()
