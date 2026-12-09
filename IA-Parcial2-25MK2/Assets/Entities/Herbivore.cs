@@ -1,4 +1,5 @@
-﻿using IA_Library_MK2.FSM;
+﻿using MKFinal.FSM.Core;
+using MKFinal.Entities;
 using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
 using MKUtil;
@@ -58,7 +59,7 @@ namespace IA_Library_MK2.Entities
             Action<MKUtil.Vector2> onMove = MoveTo;
             Action onTransitionCriteriaMet = AskForTransition;
 
-            fsm.AddBehaviour<HerbMoveToFood>(
+            fsm.AddState<HerbMoveToFood>(
                 States.MoveToFood,
                 onEnterParameters: () => new object[] { moveFoodBrain, SM },
                 onTickParameters: () => new object[] 
@@ -68,7 +69,7 @@ namespace IA_Library_MK2.Entities
                 onExitParameters: () => new object[] { moveFoodBrain, SM }
             );
 
-            fsm.AddBehaviour<HerbEating>(
+            fsm.AddState<HerbEating>(
                 States.Eating,
                 onEnterParameters: () => new object[] { eatBrain, SM },
                 // pass the Herbivore instance so the state can persist the eatingCounter and currentPlantBeingEaten
@@ -85,7 +86,7 @@ namespace IA_Library_MK2.Entities
                 onExitParameters: () => new object[] { eatBrain, SM }
             );
 
-            fsm.AddBehaviour<HerbEscape>(
+            fsm.AddState<HerbEscape>(
                 States.MoveEscape,
                 onEnterParameters: () => new object[] { moveToEscapeBrain, SM },
                 onTickParameters: () => new object[] 
@@ -104,7 +105,7 @@ namespace IA_Library_MK2.Entities
             fsm.SetTransition(States.MoveEscape, Flags.OnTransitionMoveToEat, States.MoveToFood);
             fsm.SetTransition(States.MoveEscape, Flags.OnTransitionEat, States.Eating);
 
-            fsm.ForcedState(States.MoveToFood);
+            fsm.ForceSetState(States.MoveToFood);
         }
         public override void Update(float deltaTime)
         {
@@ -221,7 +222,7 @@ namespace IA_Library_MK2.Entities
             movedAfterEatingRewarded = false;
             canRepoduce = false;
 
-            fsm.ForcedState(States.MoveToFood);
+            fsm.ForceSetState(States.MoveToFood);
         }
 
         public override void SetEatState(bool state)
@@ -241,7 +242,7 @@ namespace IA_Library_MK2.Entities
                 {
                     canBeEatenByCarn = true;
                     canBeEatenByScav = true;
-                    fsm.ForcedState(States.Dead);
+                    fsm.ForceSetState(States.Dead);
                     return true;
                 }
                 return false;

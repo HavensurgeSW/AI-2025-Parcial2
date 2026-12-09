@@ -5,8 +5,6 @@ using MKUtil;
 using IA_Library_MK2;
 using System;
 using System.Collections.Generic;
-using System.Reflection;
-using System.Text;
 
 namespace MKFinal.Entities
 {
@@ -18,7 +16,8 @@ namespace MKFinal.Entities
             MoveEscape,
             Eating,
             Dead,
-            Carcass
+            Carcass,
+            Idle
         }
 
         public enum Flags

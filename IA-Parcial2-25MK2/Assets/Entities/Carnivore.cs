@@ -1,8 +1,9 @@
 using IA_Library_MK2;
 using IA_Library_MK2.Entities;
-using IA_Library_MK2.FSM;
 using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
+using MKFinal.Entities;
+using MKFinal.FSM.Core;
 using MKUtil;
 using System;
 using System.Collections.Generic;
@@ -37,7 +38,7 @@ public class Carnivore : AI_Agent
         NearestHerbPosition = new MKUtil.Vector2(0, 0);
         NearestHerb = new Herbivore();
 
-        fsm.AddBehaviour<CarnMoveState>(
+        fsm.AddState<CarnMoveState>(
             States.MoveToFood,
             onEnterParameters: () => new object[] { this.moveBrain, SM },
             onTickParameters: () => new object[]
@@ -47,7 +48,7 @@ public class Carnivore : AI_Agent
             onExitParameters: () => new object[] { SM }
         );
 
-        fsm.AddBehaviour<CarnEatState>(
+        fsm.AddState<CarnEatState>(
             States.Eating,
             onEnterParameters: () => new object[] { this.eatBrain, SM },
             onTickParameters: () => new object[]
@@ -60,7 +61,7 @@ public class Carnivore : AI_Agent
         fsm.SetTransition(States.MoveToFood, Flags.OnTransitionEat, States.Eating);
         fsm.SetTransition(States.Eating, Flags.OnTransitionMoveToEat, States.MoveToFood);
 
-        fsm.ForcedState(States.MoveToFood);
+        fsm.ForceSetState(States.MoveToFood);
     }
 
     public override void Update(float deltaTime)
@@ -132,7 +133,7 @@ public class Carnivore : AI_Agent
         NearestHerbPosition = new MKUtil.Vector2(0, 0);
         NearestHerb = null;
 
-        fsm.ForcedState(States.MoveToFood);
+        fsm.ForceSetState(States.MoveToFood);
     }
 
     public override void SetBrain(Genome genome, NeuralNetwork brain)
@@ -209,7 +210,7 @@ public class CarnMoveState : State
     MoveUtil moveUtil = new MoveUtil();
     float previousDistance;
 
-    public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
+    public override BehaviourActions GetOnEnterBehaviours(params object[] parameters)
     {
         brain = parameters[0] as NeuralNetwork;
         Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
@@ -222,9 +223,9 @@ public class CarnMoveState : State
         return default;
     }
 
-    public override BehavioursActions GetTickBehaviour(params object[] parameters)
+    public override BehaviourActions GetOnTickBehaviours(params object[] parameters)
     {
-        BehavioursActions behaviour = new BehavioursActions();
+        BehaviourActions behaviour = new BehaviourActions();
 
         float[] outputs = parameters[0] as float[];
         Vector2 position = (Vector2)parameters[1];
@@ -235,7 +236,7 @@ public class CarnMoveState : State
         Carnivore carn = parameters.Length > 6 ? parameters[6] as Carnivore : null;
         Action askForTransition = parameters.Length > 7 ? parameters[7] as Action : null;
 
-        behaviour.AddMultitreadableBehaviours(0, () =>
+        behaviour.AddMultiThreadableBehaviour(0, () =>
         {
             // If already on a dead herbivore, switch to eat state if carcass available
             if (herb != null && position.x == nearHerbPos.x && position.y == nearHerbPos.y)
@@ -330,7 +331,7 @@ public class CarnMoveState : State
         return behaviour;
     }
 
-    public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
+    public override BehaviourActions GetOnExitBehaviours(params object[] parameters)
     {
         Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
         sim?.SetBrainActive(brain, false);
@@ -342,7 +343,7 @@ public class CarnEatState : State
 {
     NeuralNetwork brain;
     Simulation sim;
-    public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
+    public override BehaviourActions GetOnEnterBehaviours(params object[] parameters)
     {
         brain = parameters[0] as NeuralNetwork;
         sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
@@ -350,9 +351,9 @@ public class CarnEatState : State
         return default;
     }
 
-    public override BehavioursActions GetTickBehaviour(params object[] parameters)
+    public override BehaviourActions GetOnTickBehaviours(params object[] parameters)
     {
-        BehavioursActions behaviour = new BehavioursActions();
+        BehaviourActions behaviour = new BehaviourActions();
 
         float[] outputs = parameters[0] as float[];
         Vector2 position = (Vector2)parameters[1];
@@ -361,7 +362,7 @@ public class CarnEatState : State
         Herbivore herb = parameters.Length > 4 ? parameters[4] as Herbivore : null;
         Action askForTransition = parameters.Length > 5 ? parameters[5] as Action : null;
 
-        behaviour.AddMultitreadableBehaviours(0, () =>
+        behaviour.AddMultiThreadableBehaviour(0, () =>
         {
             if (carn == null) return;
             Herbivore herbAtPos = sim?.GetHerbivoreByPosition(carn.position);
@@ -403,7 +404,7 @@ public class CarnEatState : State
         return behaviour;
     }
 
-    public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
+    public override BehaviourActions GetOnExitBehaviours(params object[] parameters)
     {
         Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
         sim?.SetBrainActive(brain, false);

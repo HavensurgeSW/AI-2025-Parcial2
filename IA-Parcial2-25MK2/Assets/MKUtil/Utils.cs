@@ -7,7 +7,7 @@ namespace MKFinal.Utils
     public static class Utils
     {
         public static Vector2 Vec2(float x, float y) => new Vector2(x, y);
-        //public readonly record struct Vector2Int(int x, int y);
+        public struct Vector2Int { public int x, y; public Vector2Int(int x, int y) { this.x = x; this.y = y; } }
     }
 
     public static class Mathf
@@ -38,6 +38,8 @@ namespace MKFinal.Utils
         public static float Clamp01(float value) => Clamp(value, 0f, 1f);
 
 
+        public static float Floor(float v) => (float)Math.Floor(v);
+        public static float Ceiling(float v) => (float)Math.Ceiling(v);
         public static int FloorToInt(float v) => (int)Math.Floor(v);
         public static int CeilToInt(float v) => (int)Math.Ceiling(v);
         public static int RoundToInt(float v) => (int)Math.Round(v);

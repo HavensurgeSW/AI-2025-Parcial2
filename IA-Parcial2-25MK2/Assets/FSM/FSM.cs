@@ -62,13 +62,6 @@ namespace MKFinal.FSM.Core
             }
         }
 
-        public void ForceState(StateType state)
-        {
-            currentState = Convert.ToInt32(state);
-            //ExecuteBehaviour(GetCurrentOnEnterBehaviour);
-        }
-
-
         public void ForceSetState(StateType state)
         {
             if (states.ContainsKey(currentState))
@@ -112,7 +105,7 @@ namespace MKFinal.FSM.Core
 
         private void ExecuteBehaviour(BehaviourActions behaviourActions)
         {
-            if (behaviourActions.Equals(default))
+            if (behaviourActions == null)
                 return;
 
             int executionOrder = 0;

@@ -1,4 +1,4 @@
-﻿using IA_Library_MK2.FSM;
+﻿using MKFinal.FSM.Core;
 using IA_Library_MK2.Grid;
 using IA_Library_MK2.NN;
 using MKUtil;
@@ -15,7 +15,7 @@ namespace IA_Library_MK2.Entities
         MoveUtil moveUtil = new MoveUtil();
         float previousDistance;
 
-        public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
+        public override BehaviourActions GetOnEnterBehaviours(params object[] parameters)
         {
             brain = parameters[0] as NeuralNetwork;
             Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
@@ -28,7 +28,7 @@ namespace IA_Library_MK2.Entities
             return default;
         }
 
-        public override BehavioursActions GetTickBehaviour(params object[] parameters)
+        public override BehaviourActions GetOnTickBehaviours(params object[] parameters)
         {
             float[] outputs = parameters[0] as float[];
             Vector2 position = (Vector2)parameters[1];
@@ -39,8 +39,8 @@ namespace IA_Library_MK2.Entities
             Vector2 mapSize = (Vector2)parameters[6];
             Herbivore herb = parameters.Length > 7 ? parameters[7] as Herbivore : null;
 
-            BehavioursActions behaviour = new BehavioursActions();
-            behaviour.AddMultitreadableBehaviours(0, () =>
+            BehaviourActions behaviour = new BehaviourActions();
+            behaviour.AddMultiThreadableBehaviour(0, () =>
             {
                 positiveHalf = 0.5f;
                 negativeHalf = -0.5f;
@@ -114,11 +114,19 @@ namespace IA_Library_MK2.Entities
             return behaviour;
         }
 
-        public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
+        public override BehaviourActions GetOnExitBehaviours(params object[] parameters)
         {
             Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
-            sim?.SetBrainActive(brain, false);
-            return default;
+         
+            BehaviourActions behaviourActions = new BehaviourActions();
+            behaviourActions.AddMultiThreadableBehaviour(0, () =>
+            {
+                sim?.SetBrainActive(brain, false);
+            });
+            behaviourActions.SetTransitionBehaviour(() =>
+            {
+            });
+            return behaviourActions;
         }
     }
 
@@ -126,7 +134,7 @@ namespace IA_Library_MK2.Entities
     {
         NeuralNetwork brain;
 
-        public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
+        public override BehaviourActions GetOnEnterBehaviours(params object[] parameters)
         {
             brain = parameters[0] as NeuralNetwork;
             Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
@@ -134,7 +142,7 @@ namespace IA_Library_MK2.Entities
             return default;
         }
 
-        public override BehavioursActions GetTickBehaviour(params object[] parameters)
+        public override BehaviourActions GetOnTickBehaviours(params object[] parameters)
         {
             // parameters: outputs, position, nearFoodPos, plant, askForTransition, herbivore, maxEating
             float[] outputs = parameters[0] as float[];
@@ -145,8 +153,8 @@ namespace IA_Library_MK2.Entities
             Herbivore herb = parameters.Length > 5 ? parameters[5] as Herbivore : null;
             int maxEating = parameters.Length > 6 ? (int)parameters[6] : 0;
 
-            BehavioursActions behaviour = new BehavioursActions();
-            behaviour.AddMultitreadableBehaviours(0, () =>
+            BehaviourActions behaviour = new BehaviourActions();
+            behaviour.AddMultiThreadableBehaviour(0, () =>
             {
                 if (plant == null || plant.isDepleted) return;
 
@@ -199,7 +207,7 @@ namespace IA_Library_MK2.Entities
             return behaviour;
         }
 
-        public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
+        public override BehaviourActions GetOnExitBehaviours(params object[] parameters)
         {
             Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
             sim?.SetBrainActive(brain, false);
@@ -215,7 +223,7 @@ namespace IA_Library_MK2.Entities
         MoveUtil moveUtil = new MoveUtil();
         float previousDistance;
 
-        public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
+        public override BehaviourActions GetOnEnterBehaviours(params object[] parameters)
         {
             brain = parameters[0] as NeuralNetwork;
             Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
@@ -228,7 +236,7 @@ namespace IA_Library_MK2.Entities
             return default;
         }
 
-        public override BehavioursActions GetTickBehaviour(params object[] parameters)
+        public override BehaviourActions GetOnTickBehaviours(params object[] parameters)
         {
             float[] outputs = parameters[0] as float[];
             Vector2 position = (Vector2)parameters[1];
@@ -237,8 +245,8 @@ namespace IA_Library_MK2.Entities
             Action askForTransition = parameters.Length > 4 ? parameters[4] as Action : null;
             Vector2 mapSize = parameters.Length > 5 ? (Vector2)parameters[5] : new Vector2(0, 0);
 
-            BehavioursActions behaviour = new BehavioursActions();
-            behaviour.AddMultitreadableBehaviours(0, () =>
+            BehaviourActions behaviour = new BehaviourActions();
+            behaviour.AddMultiThreadableBehaviour(0, () =>
             {
 
                 if (previousDistance == float.PositiveInfinity)
@@ -301,7 +309,7 @@ namespace IA_Library_MK2.Entities
             return behaviour;
         }
 
-        public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
+        public override BehaviourActions GetOnExitBehaviours(params object[] parameters)
         {
             Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
             sim?.SetBrainActive(brain, false);
@@ -310,20 +318,20 @@ namespace IA_Library_MK2.Entities
     }
     public class HerbDead : State
     {
-        public override BehavioursActions GetOnEnterBehaviour(params object[] parameters)
+        public override BehaviourActions GetOnEnterBehaviours(params object[] parameters)
         {
-            BehavioursActions behaviour = new BehavioursActions();
+            BehaviourActions behaviour = new BehaviourActions();
             return behaviour;
         }
-        public override BehavioursActions GetTickBehaviour(params object[] parameters)
+        public override BehaviourActions GetOnTickBehaviours(params object[] parameters)
         {
-            BehavioursActions behaviour = new BehavioursActions();
+            BehaviourActions behaviour = new BehaviourActions();
             return behaviour;
         }
 
-        public override BehavioursActions GetOnExitBehaviour(params object[] parameters)
+        public override BehaviourActions GetOnExitBehaviours(params object[] parameters)
         {
-            BehavioursActions behaviour = new BehavioursActions();
+            BehaviourActions behaviour = new BehaviourActions();
             return behaviour;
         }
 

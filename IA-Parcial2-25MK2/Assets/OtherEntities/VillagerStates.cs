@@ -4,6 +4,8 @@ using MKFinal.Navigation;
 using MKFinal.Navigation.Graph;
 using System.Collections.Generic;
 using System.Numerics;
+using System;
+using System.Linq;
 
 namespace MKFinal.Entities.States
 {
@@ -107,14 +109,14 @@ namespace MKFinal.Entities.States
                 var next = path[currentIndex];
                 var coord = next.GetCoordinate();
                 moveCallback(coord); // request entity to move
-                Console.WriteLine($"[FSM] Villager moved to {coord.X},{coord.Y}");
+                //Console.WriteLine($"[FSM] Villager moved to {coord.X},{coord.Y}");
                 currentIndex++;
 
                 // If we have arrived at the last node, raise flag
                 if (currentIndex >= path.Count)
                 {
                     OnFlag?.Invoke(MKFinal.Entities.BaseEntity.Flags.OnTargetReach);
-                    Console.WriteLine("[FSM] Villager reached target.");
+                   
                 }
             });
             behaviourActions.SetTransitionBehaviour(() => {
@@ -128,7 +130,7 @@ namespace MKFinal.Entities.States
             BehaviourActions behaviourActions = new BehaviourActions();
             behaviourActions.AddMainThreadableBehaviour(0, () =>
             {
-                Console.WriteLine("[FSM] Exiting MoveToTarget");
+
             });
             behaviourActions.SetTransitionBehaviour(() => { });
             return behaviourActions;
@@ -163,11 +165,11 @@ namespace MKFinal.Entities.States
             behaviourActions.AddMainThreadableBehaviour(0, () =>
             {
                 if (startNode != null)
-                    Console.WriteLine($"[FSM] Enter MoveToTown. Start: {startNode.GetCoordinate().X},{startNode.GetCoordinate().Y}");
-                if (destinationNode != null)
-                    Console.WriteLine($"[FSM] Target: {destinationNode.GetCoordinate().X},{destinationNode.GetCoordinate().Y}");
-                if (path == null)
-                    Console.WriteLine("[FSM] No path found on enter.");
+                    //Console.WriteLine($"[FSM] Enter MoveToTown. Start: {startNode.GetCoordinate().X},{startNode.GetCoordinate().Y}");
+                    if (destinationNode != null)
+                        //Console.WriteLine($"[FSM] Target: {destinationNode.GetCoordinate().X},{destinationNode.GetCoordinate().Y}");
+                        if (path == null) ;
+                    //Console.WriteLine("[FSM] No path found on enter.");
             });
             behaviourActions.SetTransitionBehaviour(() => { });
             return behaviourActions;
@@ -195,14 +197,13 @@ namespace MKFinal.Entities.States
                 var next = path[currentIndex];
                 var coord = next.GetCoordinate();
                 moveCallback(coord); // request entity to move
-                Console.WriteLine($"[FSM] Villager moved to {coord.X},{coord.Y}");
                 currentIndex++;
 
                 // If we have arrived at the last node, raise flag
                 if (currentIndex >= path.Count)
                 {
                     OnFlag?.Invoke(MKFinal.Entities.BaseEntity.Flags.OnTargetReach);
-                    Console.WriteLine("[FSM] Villager reached Town.");
+                    
                 }
             });
             behaviourActions.SetTransitionBehaviour(() => {
@@ -251,11 +252,11 @@ namespace MKFinal.Entities.States
             behaviourActions.AddMainThreadableBehaviour(0, () =>
             {
                 if (startNode != null)
-                    Console.WriteLine($"[FSM] Enter SeekingRefuge. Start: {startNode.GetCoordinate().X},{startNode.GetCoordinate().Y}");
-                if (destinationNode != null)
-                    Console.WriteLine($"[FSM] Target: {destinationNode.GetCoordinate().X},{destinationNode.GetCoordinate().Y}");
-                if (path == null)
-                    Console.WriteLine("[FSM] No path found on enter.");
+                    //Console.WriteLine($"[FSM] Enter SeekingRefuge. Start: {startNode.GetCoordinate().X},{startNode.GetCoordinate().Y}");
+                    if (destinationNode != null)
+                        //Console.WriteLine($"[FSM] Target: {destinationNode.GetCoordinate().X},{destinationNode.GetCoordinate().Y}");
+                        if (path == null) ;
+                    //Console.WriteLine("[FSM] No path found on enter.");
             });
             behaviourActions.SetTransitionBehaviour(() => { });
             return behaviourActions;
@@ -283,14 +284,14 @@ namespace MKFinal.Entities.States
                 var next = path[currentIndex];
                 var coord = next.GetCoordinate();
                 moveCallback(coord); // request entity to move
-                Console.WriteLine($"[FSM] Villager moved to {coord.X},{coord.Y}");
+               
                 currentIndex++;
 
                 // If we have arrived at the last node, raise flag
                 if (currentIndex >= path.Count)
                 {
                     OnFlag?.Invoke(BaseEntity.Flags.OnTargetReach);
-                    Console.WriteLine("[FSM] Villager reached Safety.");
+                 
                 }
             });
             behaviourActions.SetTransitionBehaviour(() => {
@@ -304,7 +305,7 @@ namespace MKFinal.Entities.States
             BehaviourActions behaviourActions = new BehaviourActions();
             behaviourActions.AddMainThreadableBehaviour(0, () =>
             {
-                Console.WriteLine("[FSM] Exiting SeekingRefuge");
+                
             });
             behaviourActions.SetTransitionBehaviour(() => { });
             return behaviourActions;

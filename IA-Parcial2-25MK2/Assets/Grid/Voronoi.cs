@@ -2,6 +2,7 @@
 using MKFinal.Utils;
 using System.Drawing;
 using System.Numerics;
+using System.Collections.Generic;
 
 
 namespace MKFinal.Navigation
@@ -26,8 +27,8 @@ namespace MKFinal.Navigation
             if (graph == null || graph.nodes == null || sites == null || sites.Count == 0)
                 return result;
 
-            int width = Math.Max(1, mapSize.x);
-            int height = Math.Max(1, mapSize.y);
+            int width = Mathf.Max(1, mapSize.x);
+            int height = Mathf.Max(1, mapSize.y);
 
             var coordToBlocked = new Dictionary<Vector2, bool>(graph.nodes.Count);
             foreach (var node in graph.nodes)
@@ -75,8 +76,8 @@ namespace MKFinal.Navigation
             if (graph == null || graph.nodes == null || sites == null || sites.Count == 0)
                 return result;
 
-            int width = Math.Max(1, mapSize.x);
-            int height = Math.Max(1, mapSize.y);
+            int width = Mathf.Max(1, mapSize.x);
+            int height = Mathf.Max(1, mapSize.y);
 
             var blocked = new HashSet<Vector2>(graph.nodes.Count);
             foreach (var node in graph.nodes)
@@ -140,10 +141,10 @@ namespace MKFinal.Navigation
                 }
 
                 // Floor/Ceil and Clamp
-                int ix0 = Math.Clamp((int)MathF.Floor(minX), 0, width - 1);
-                int ix1 = Math.Clamp((int)MathF.Ceiling(maxX), 0, width - 1);
-                int iy0 = Math.Clamp((int)MathF.Floor(minY), 0, height - 1);
-                int iy1 = Math.Clamp((int)MathF.Ceiling(maxY), 0, height - 1);
+                int ix0 = Mathf.Clamp((int)Mathf.Floor(minX), 0, width - 1);
+                int ix1 = Mathf.Clamp((int)Mathf.Ceiling(maxX), 0, width - 1);
+                int iy0 = Mathf.Clamp((int)Mathf.Floor(minY), 0, height - 1);
+                int iy1 = Mathf.Clamp((int)Mathf.Ceiling(maxY), 0, height - 1);
 
                 for (int y = iy0; y <= iy1; y++)
                 {
@@ -216,7 +217,7 @@ namespace MKFinal.Navigation
             Vector2 dir = p1 - p0;
             float denom = Vector2.Dot(dir, n);
             // Abs and Sign
-            if (MathF.Abs(denom) < 1e-9f)
+            if (Mathf.Abs(denom) < 1e-9f)
             {
                 intersection = Vector2.Zero;
                 return false;
@@ -239,9 +240,9 @@ namespace MKFinal.Navigation
                 Vector2 vp = p - a;
                 float cross = edge.X * vp.Y - edge.Y * vp.X;
                 // In IsPointInConvexPolygon
-                if (MathF.Abs(cross) <= eps) continue;
-                if (sign == 0f) sign = MathF.Sign(cross);
-                else if (MathF.Sign(cross) != sign) return false;
+                if (Mathf.Abs(cross) <= eps) continue;
+                if (sign == 0f) sign = Mathf.Sign(cross);
+                else if (Mathf.Sign(cross) != sign) return false;
             }
             return true;
         }
@@ -255,9 +256,9 @@ namespace MKFinal.Navigation
             var segs = new List<LineSegment>();
             if (sites == null || sites.Count < 2) return segs;
 
-            int width = Math.Max(1, mapSize.x);
-            int height = Math.Max(1, mapSize.y);
-            float maxExtent = Math.Max(width, height) * extendMultiplier;
+            int width = Mathf.Max(1, mapSize.x);
+            int height = Mathf.Max(1, mapSize.y);
+            float maxExtent = Mathf.Max(width, height) * extendMultiplier;
 
             for (int i = 0; i < sites.Count; i++)
             {
@@ -325,7 +326,7 @@ namespace MKFinal.Navigation
             int abs = d >= 0 ? d : -d;
             if (!wrap || size <= 0) return abs;
             int alt = size - abs;
-            return Math.Min(abs, alt);
+            return Mathf.Min(abs, alt);
         }
     }
 }
