@@ -312,7 +312,15 @@ namespace IA_Library_MK2.Entities
         public override BehaviourActions GetOnExitBehaviours(params object[] parameters)
         {
             Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
-            sim?.SetBrainActive(brain, false);
+            BehaviourActions behaviourActions = new BehaviourActions();
+            behaviourActions.AddMainThreadableBehaviour(0, () =>
+            {
+            sim?.SetBrainActive(brain, false);  
+            });
+            behaviourActions.SetTransitionBehaviour(() =>
+            {
+            });
+            return behaviourActions;
             return default;
         }
     }

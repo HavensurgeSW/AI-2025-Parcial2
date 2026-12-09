@@ -167,6 +167,27 @@ public class GameManager : MonoBehaviour
     {
         simulation.LoadSimulationData();
     }
+
+    private void OnDrawGizmos()
+    {
+        if (gridSize.x <= 0 || gridSize.y <= 0 || cellSize <= 0f)
+            return;
+
+        Gizmos.color = Color.gray;
+
+        for (int x = 0; x < gridSize.x; x++)
+        {
+            for (int y = 0; y < gridSize.y; y++)
+            {
+                Vector3 center = new Vector3(
+                    (x ) * cellSize,
+                    (y ) * cellSize,
+                    0f);
+
+                Gizmos.DrawWireCube(center, new Vector3(cellSize, cellSize, 0f));
+            }
+        }
+    }
 }
 
 
