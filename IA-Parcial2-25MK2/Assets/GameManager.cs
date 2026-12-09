@@ -48,7 +48,7 @@ public class GameManager : MonoBehaviour
     public float carnP = 1.0f;
 
 
-    bool run = false;
+    bool run = true;
 
     private void Awake()
     {
