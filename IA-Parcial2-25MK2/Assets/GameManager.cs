@@ -22,10 +22,18 @@ public class GameManager : MonoBehaviour
     [SerializeField] private Material herbMaterial;
     [SerializeField] private Material happyHerbMaterial;
     [SerializeField] private Material carcassMaterial;
-    [SerializeField, FormerlySerializedAs("plantMaterial")]
-    private Material woodMaterial;
+
     [SerializeField] private Material carnMaterial;
-    [SerializeField] private Material scavMaterial;
+
+    [SerializeField] private Material plainsMaterial;
+    [SerializeField] private Material lakeMaterial;
+    [SerializeField] private Material mountainMaterial;
+    [SerializeField] private Material desertMaterial;
+
+    [SerializeField] private Material forestMaterial;
+    [SerializeField] private Material depletedForestMaterial;
+
+
 
     [SerializeField] private TMPro.TextMeshProUGUI generationText;
     [SerializeField] private TMPro.TextMeshProUGUI turnText;
@@ -50,9 +58,7 @@ public class GameManager : MonoBehaviour
     {
         Application.runInBackground = true;
 
-        graph = new Graph<MapNode>(
-            Mathf.Max(1, gridSize.x),
-            Mathf.Max(1, gridSize.y));
+        graph = Graph<MapNode>.BuildProposedMap();
 
         herbStateBrain = new BrainModel(7, new int[] { }, 3, herbBias, 0.5f);
         herbMoveBrain = new BrainModel(4, new int[] { 3, 3 }, 5, herbBias, herbP);
@@ -112,17 +118,29 @@ public class GameManager : MonoBehaviour
         foreach (MapNode node in graph.nodes)
         {
             ResourceNode resource = node.ResourceNode;
-            if (resource == null ||
-                resource.Kind != ResourceKind.Wood ||
-                resource.IsDepleted)
+            Material material;
+
+            if (resource != null && resource.Kind == ResourceKind.Wood)
             {
-                continue;
+                material = resource.IsDepleted
+                    ? depletedForestMaterial
+                    : forestMaterial;
+            }
+            else
+            {
+                material = node.Terrain switch
+                {
+                    NodeTerrain.Plains => plainsMaterial,
+                    NodeTerrain.Water => lakeMaterial,
+                    NodeTerrain.Mountain => mountainMaterial,
+                    _ => null
+                };
             }
 
             System.Numerics.Vector2 coordinate = node.GetCoordinate();
             DrawSquare(
                 GridToWorld(coordinate.X, coordinate.Y),
-                woodMaterial,
+                material,
                 cellSize);
         }
 

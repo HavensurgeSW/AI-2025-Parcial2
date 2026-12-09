@@ -17,7 +17,7 @@ namespace IA_Library_MK2
         public Graph<MapNode> graph;
 
         private const int WoodAmountPerNode = 5;
-        private int maxWoodNodes;
+        private int maxWoodNodes = 100;
 
         GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
         int maxHerbivores = 40;
@@ -38,7 +38,7 @@ namespace IA_Library_MK2
         private Dictionary<uint, NeuralNetwork> entities = new Dictionary<uint, NeuralNetwork>();
 
         // Freeze herbivore movement support
-        private readonly int herbivoreFreezeGenerations = 10; // freeze duration
+        private readonly int herbivoreFreezeGenerations = 0; // freeze duration
         private int herbivoreMovementFreezeUntilGen;          
         public bool IsHerbivoreMovementFrozen
         {
@@ -84,6 +84,7 @@ namespace IA_Library_MK2
             this.herbModel = herbModels;
             this.carnModel = carnModels;
 
+            CreateWoodResources();
 
             herbivoreMovementFreezeUntilGen = currentGeneration + Math.Max(0, herbivoreFreezeGenerations) - 1;
 
