@@ -3,6 +3,7 @@ using IA_Library_MK2.Entities;
 using IA_Library_MK2.NN;
 using MKFinal.Navigation.Graph;
 using MKFinal.World;
+using MKFinal.Entities;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -34,6 +35,9 @@ public class GameManager : MonoBehaviour
     [SerializeField] private Material depletedForestMaterial;
 
     [SerializeField] private Material townCenterMaterial;
+    [SerializeField] private Material villagerMaterial;
+    [SerializeField] private Material caravanMaterial;
+    [SerializeField] private Material builderMaterial;
 
 
 
@@ -144,7 +148,26 @@ public class GameManager : MonoBehaviour
             DrawSquare(
                 GridToWorld(coordinate.X, coordinate.Y),
                 townCenterMaterial,
-                cellSize * 1.5f);
+                cellSize);
+
+            foreach (BaseEntity unit in townCenter.Units)
+            {
+                Material unitMaterial = unit switch
+                {
+                    Villager => villagerMaterial,
+                    Caravan => caravanMaterial,
+                    Builder => builderMaterial,
+                    _ => null
+                };
+
+                if (unitMaterial == null)
+                    continue;
+
+                Vector3 unitPosition = GridToWorld(unit.position.X, unit.position.Y);
+                unitPosition.z -= 1f;
+
+                DrawSquare(unitPosition, unitMaterial, cellSize * 0.8f);                
+            }
         }
 
 

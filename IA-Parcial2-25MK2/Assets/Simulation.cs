@@ -36,7 +36,7 @@ namespace IA_Library_MK2
         public float averageHerbFitness = 0f;
         public float averageCarnFitness = 0f;
 
-        private Dictionary<uint, NeuralNetwork> entities = new Dictionary<uint, NeuralNetwork>();
+        private Dictionary<uint, NeuralNetwork> AIentities = new Dictionary<uint, NeuralNetwork>();
 
         // Freeze herbivore movement support
         private readonly int herbivoreFreezeGenerations = 0; // freeze duration
@@ -88,7 +88,7 @@ namespace IA_Library_MK2
             this.herbModel = herbModels;
             this.carnModel = carnModels;
 
-            CreateWoodResources();
+            CreateNaturalResources();
 
             herbivoreMovementFreezeUntilGen = currentGeneration + Math.Max(0, herbivoreFreezeGenerations) - 1;
 
@@ -291,7 +291,7 @@ namespace IA_Library_MK2
                 h.SetBrain(expanded[i], h.moveToEscapeBrain);
             }
 
-            foreach (var e in entities)
+            foreach (var e in AIentities)
             {
                 ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
                 ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
@@ -372,7 +372,7 @@ namespace IA_Library_MK2
                 c.SetBrain(offspring[i], c.eatBrain);
             }
 
-            foreach (var e in entities)
+            foreach (var e in AIentities)
             {
                 ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
                 ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
@@ -507,7 +507,7 @@ namespace IA_Library_MK2
             EpochFromRegen(herbEatBrain, herbEatBrainData);
             EpochFromRegen(herbEscapeBrain, herbEscapeBrainData);
 
-            foreach (KeyValuePair<uint, NeuralNetwork> e in entities)
+            foreach (KeyValuePair<uint, NeuralNetwork> e in AIentities)
             {
                 ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
                 ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
@@ -589,7 +589,7 @@ namespace IA_Library_MK2
                 // Do NOT randomize the non-eaters here; let GA offspring replace them.
             }
 
-            foreach (KeyValuePair<uint, NeuralNetwork> e in entities) {
+            foreach (KeyValuePair<uint, NeuralNetwork> e in AIentities) {
                 ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
                 ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
                 ECSManager.GetComponent<OutputLayerComponent>(e.Key).layer = e.Value.GetOutputLayer();
@@ -654,7 +654,7 @@ namespace IA_Library_MK2
                 }
             }
 
-            foreach (KeyValuePair<uint, NeuralNetwork> e in entities)
+            foreach (KeyValuePair<uint, NeuralNetwork> e in AIentities)
             {
                 ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
                 ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
@@ -668,7 +668,7 @@ namespace IA_Library_MK2
             int worldHeight = Math.Max(1, (int)dimensions.Y);
 
             maxWoodNodes = maxHerbivores * 2;
-            CreateWoodResources();
+            CreateNaturalResources();
 
             int bottomMaxY = Math.Max(0, (int)(worldHeight / 4f) - 1);
             for (int i = 0; i < maxHerbivores; i++)
@@ -720,7 +720,7 @@ namespace IA_Library_MK2
             }
         }
 
-        private void CreateWoodResources()
+        private void CreateNaturalResources()
         {
             System.Numerics.Vector2 dimensions = graph.GetGraphDimensions();
             int worldHeight = Math.Max(1, (int)dimensions.Y);
@@ -739,7 +739,7 @@ namespace IA_Library_MK2
             {
                 System.Numerics.Vector2 coordinate = node.GetCoordinate();
 
-                if (node.IsBlocked() ||
+                if (!node.IsPlains() ||
                     node.ResourceNode != null ||
                     coordinate.Y < minY ||
                     coordinate.Y >= maxY)
@@ -796,7 +796,7 @@ namespace IA_Library_MK2
                     node.ResourceNode = null;
             }
 
-            CreateWoodResources();
+            CreateNaturalResources();
         }
         private void CreateECSEntities()
         {
@@ -831,12 +831,12 @@ namespace IA_Library_MK2
             ECSManager.AddComponent<SigmoidComponent>(entityID, new SigmoidComponent(brain.p));
             ECSManager.AddComponent<ActiveComponent>(entityID, new ActiveComponent(true));
 
-            entities.Add(entityID, brain);
+            AIentities.Add(entityID, brain);
         }
 
         public void SetBrainActive(NeuralNetwork brain, bool active)
         {
-            foreach (var kv in entities)
+            foreach (var kv in AIentities)
             {
                 if (kv.Value == brain)
                 {
@@ -849,7 +849,7 @@ namespace IA_Library_MK2
 
         private void UpdateInputs()
         {
-            foreach (KeyValuePair<uint, NeuralNetwork> entity in entities)
+            foreach (KeyValuePair<uint, NeuralNetwork> entity in AIentities)
             {
                 InputComponent inputComponent = ECSManager.GetComponent<InputComponent>(entity.Key);
                 inputComponent.inputs = entity.Value.inputs;              
@@ -858,7 +858,7 @@ namespace IA_Library_MK2
         }
         public void UpdateOutputs(float deltaTime)
         {
-            foreach (KeyValuePair<uint, NeuralNetwork> entity in entities)
+            foreach (KeyValuePair<uint, NeuralNetwork> entity in AIentities)
             {
                 OutputComponent output = ECSManager.GetComponent<OutputComponent>(entity.Key);
                 entity.Value.outputs = output.output;
@@ -1146,7 +1146,7 @@ namespace IA_Library_MK2
                         if (bs.Outputs != null) targetList[i].outputs = (float[])bs.Outputs.Clone();
                     }
 
-                    foreach (var e in entities)
+                    foreach (var e in AIentities)
                     {
                         ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
                         ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
@@ -1166,37 +1166,6 @@ namespace IA_Library_MK2
 
             return appliedAny;
         }
-
-        public MKUtil.Vector2 GetNearestCarcass(MKUtil.Vector2 position)
-        {
-            Herbivore resultHerb = null;
-            float bestDistSq = float.MaxValue;
-
-            // A carcass is any herbivore that is dead or explicitly marked edible for scavengers.
-            foreach (Herbivore herb in herbivores)
-            {
-                if (herb == null) continue;
-
-                bool isCarcass = (herb.lives <= 0) || herb.canBeEatenByScav || herb.CanBeEaten();
-                if (!isCarcass) continue;
-
-                float dx = herb.position.x - position.x;
-                float dy = herb.position.y - position.y;
-                float distSq = dx * dx + dy * dy;
-
-                if (distSq < bestDistSq)
-                {
-                    bestDistSq = distSq;
-                    resultHerb = herb;
-                }
-            }
-
-            if (resultHerb == null)
-                return position;
-
-            return resultHerb.position;
-        }
-
         public ResourceNode GetNearestWoodResourceNode(MKUtil.Vector2 position)
         {
             ResourceNode nearestResource = null;
@@ -1283,10 +1252,21 @@ namespace IA_Library_MK2
             TownCenter town1 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(27,12)), graph);
             TownCenter town2 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(72, 57)), graph);
             TownCenter town3 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(22, 82)), graph);
+            townCenters.Add(town1);
             townCenters.Add(town2);
             townCenters.Add(town3);
-            townCenters.Add(town1);
+
+            foreach (TownCenter town in townCenters)
+            {
+                town.CreateStartingPopulation(
+                    node=>new Villager(node.GetCoordinate(), 8, graph),
+                    node=>new Caravan(node.GetCoordinate(), 4, graph, ResourceKind.Food),
+                    node=>new Builder(node.GetCoordinate(), 6, graph)
+                    );
+                UnityEngine.Debug.Log($"Town at {town.Location.GetCoordinate()} created with {town.Units.Count} units.");
+            }
         }
+
 
         private void TickTownUnits(float deltaTime)
         {

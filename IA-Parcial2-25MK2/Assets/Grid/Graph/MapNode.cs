@@ -6,10 +6,10 @@ namespace MKFinal.Navigation.Graph
     public class MapNode : INode, INode<Vector2>
     {
         public NodeTerrain Terrain { get; private set; }
-        public ResourceNode ResourceNode { get; set; }
         public int OccupantCount { get; private set; }
 
         private Vector2 coordinate;
+        private ResourceNode resourceNode;
 
         public MapNode()
         {
@@ -47,6 +47,35 @@ namespace MKFinal.Navigation.Graph
         {
             if (OccupantCount > 0)
                 OccupantCount--;
+        }
+
+        public ResourceNode ResourceNode
+        {
+            get => resourceNode;
+            set
+            {
+                if (value == null)
+                {
+                    resourceNode = null;
+                    return;
+                }
+
+                bool isValidTerrain = value.Kind switch
+                {
+                    ResourceKind.Gold => Terrain == NodeTerrain.Mountain,
+                    ResourceKind.Wood => Terrain == NodeTerrain.Plains,
+                    ResourceKind.Food => Terrain == NodeTerrain.Water,
+                    _ => false
+                };
+
+                if (!isValidTerrain)
+                {
+                    throw new System.InvalidOperationException(
+                        $"Cannot place a {value.Kind} resource on {Terrain} terrain.");
+                }
+
+                resourceNode = value;
+            }
         }
     }
 

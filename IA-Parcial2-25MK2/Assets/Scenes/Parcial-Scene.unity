@@ -313,8 +313,8 @@ Camera:
   near clip plane: 0.3
   far clip plane: 1000
   field of view: 60
-  orthographic: 0
-  orthographic size: 5
+  orthographic: 1
+  orthographic size: 50
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -339,7 +339,7 @@ Transform:
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 47.3, y: 49.9, z: -95.1}
+  m_LocalPosition: {x: 45.4, y: 49.9, z: -99.3}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1224,6 +1224,10 @@ MonoBehaviour:
   desertMaterial: {fileID: 2100000, guid: 19d48f1e5c5564240a3e654557d27340, type: 2}
   forestMaterial: {fileID: 2100000, guid: b3606a5ccb43b8e48b6f2c60097782f5, type: 2}
   depletedForestMaterial: {fileID: 2100000, guid: 38585b62e7d988f45ae3591cfb6ce5dc, type: 2}
+  townCenterMaterial: {fileID: 2100000, guid: b50302851ba11964abeefce68de646af, type: 2}
+  villagerMaterial: {fileID: 2100000, guid: b48b6433770642b4db978d43a9e32d34, type: 2}
+  caravanMaterial: {fileID: 2100000, guid: 5cf93fb6ae3aa00438b440b7a20cc27b, type: 2}
+  builderMaterial: {fileID: 2100000, guid: 3829cb8c5f2d99f4080c1ad6e5d62a2a, type: 2}
   generationText: {fileID: 368828463}
   turnText: {fileID: 1945036987}
   herbBias: 0.5
