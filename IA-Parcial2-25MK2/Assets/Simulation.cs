@@ -9,6 +9,7 @@ using IA_Library_MK2.NN;
 using MKUtil;
 using MKFinal.Navigation.Graph;
 using MKFinal.World;
+using MKFinal.Entities;
 
 namespace IA_Library_MK2
 {
@@ -75,6 +76,9 @@ namespace IA_Library_MK2
         //Epoch stuff
         List<NeuralData> epochData = new List<NeuralData>();
         private System.Random random = new System.Random();
+
+        public List<TownCenter> townCenters = new List<TownCenter>();
+
 
         public Simulation(Graph<MapNode> graph, int maxTurns, List<BrainModel> herbModels, List<BrainModel> carnModels = null,
     List<BrainModel> scavModels = null)
@@ -143,6 +147,7 @@ namespace IA_Library_MK2
             ECSManager.Init();
             CreateEntities();
             CreateECSEntities();
+            CreateTownCenters();
         }
         public void UpdateSimulation(float deltaTime)
         {
@@ -152,6 +157,7 @@ namespace IA_Library_MK2
                 UpdateInputs();
                 ECSManager.Tick(deltaTime);
                 UpdateOutputs(deltaTime);
+                TickTownUnits(deltaTime);
                 currentTurn++;
             }
             else
@@ -1270,6 +1276,32 @@ namespace IA_Library_MK2
             }
 
             return nearestNode;
+        }
+
+        private void CreateTownCenters()
+        {
+            TownCenter town1 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(27,12)), graph);
+            TownCenter town2 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(72, 57)), graph);
+            TownCenter town3 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(22, 82)), graph);
+            townCenters.Add(town2);
+            townCenters.Add(town3);
+            townCenters.Add(town1);
+        }
+
+        private void TickTownUnits(float deltaTime)
+        {
+            foreach (TownCenter townCenter in townCenters)
+            {
+                foreach (BaseEntity unit in townCenter.Units)
+                {
+                    if (unit is Villager villager)
+                        villager.Tick(deltaTime);
+                    else if (unit is Builder builder)
+                        builder.Tick(deltaTime);
+                    else if (unit is Caravan caravan)
+                        caravan.Tick();
+                }
+            }
         }
     }
 }

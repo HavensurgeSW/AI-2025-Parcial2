@@ -29,11 +29,7 @@ namespace MKFinal.World
 
         public TownCenter(MapNode location, Graph<MapNode> graph)
         {
-
             MapNode graphLocation = graph.GetNodeAt(location.GetCoordinate());
-            if (graphLocation == null)
-                throw new ArgumentException("The town center must be located on a node in the graph.", nameof(location));
-
             Location = graphLocation;
             this.graph = graph;
         }
@@ -56,10 +52,7 @@ namespace MKFinal.World
             return true;
         }
 
-        public bool TryCreateUnit(
-       TownUnitType unitType,
-       Func<MapNode, BaseEntity> factory,
-       out BaseEntity unit)
+        public bool TryCreateUnit(TownUnitType unitType, Func<MapNode, BaseEntity> factory, out BaseEntity unit)
         {
             unit = null;
 
@@ -130,11 +123,7 @@ namespace MKFinal.World
             shelteredUnitIds.Clear();
         }
 
-        private bool CreateInitialUnits(
-            int count,
-            TownUnitType unitType,
-            Func<MapNode, BaseEntity> factory,
-            List<BaseEntity> createdUnits)
+        private bool CreateInitialUnits(int count,TownUnitType unitType, Func<MapNode, BaseEntity> factory, List<BaseEntity> createdUnits)
         {
             for (int i = 0; i < count; i++)
             {

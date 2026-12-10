@@ -1,0 +1,189 @@
+﻿Consigna de final Inteligencia artificial 2025
+Todo el código fuente del examen deberá estar alojado en un repositorio GIT privado solo
+dedicado a este examen, de lo contrario no se corregirá y la calificación será 0 (cero).
+Se tendrá en cuenta la calidad del código entregado, incluyendo el buen uso de tipos genéricos,
+interfaces, namespaces y la performance final de la simulación en build.
+El final constara de una entrega de una simulación estilo RTS 2D y defensa de código in situ
+con las siguientes características.
+● Crear un mapa de superficie de cien por cien nodos creado a mano.
+● El mapa debe estar poblado por nodos equidistantes en grilla cuadrada, la distancia
+entre nodos también debe ser modificable por el usuario antes de la creación del mapa
+en un menú previo.
+● Los nodos pueden ser de los siguientes tipos:
+○ Llanura
+○ Laguna
+○ Montaña
+○ Arena
+
+● El mapa cuenta con minas de oro y árboles dispersos en nodos de llanura aleatorios al
+momentos de generarse el mapa, la cantidad y cuántos recursos de cada una es
+modificable por el usuario en un menú previo.
+
+● En tres puntos del mapa hay “Centro urbanos” que son los encargados de generar tres
+tipos de agentes, “aldeanos”, “caravanas” y “constructores”.
+○ Se inicia con:
+■ Cinco aldeanos
+■ Una caravana
+■ Un constructor
+
+● El objetivo de los habitantes del centro urbano es construir “Atalayas”, las cuales tienen
+un coste de doscientas unidades de oro por nodo y cuatrocientas unidades de madera
+por nodo.
+● Los aldeanos deben encargarse de:
+○ Conseguir oro en las minas de oro. Un aldeano puede extraer oro de una mina a
+razón de una unidad por segundo, necesitando consumir una unidad de comida
+de su inventario cada tres unidades de oro extraídas. El aldeano puede tener un
+máximo de quince unidades de oro en su inventario antes de tener que ir a
+depositarlo al inventario del centro urbano.
+○ Conseguir madera de los árboles. Un aldeano puede extraer madera de un árbol
+a razón de una unidad por segundo, necesitando consumir una unidad de
+comida de su inventario cada cinco unidades de madera extraídas. El aldeano
+puede tener un máximo de quince unidades de madera en su inventario antes de
+tener que ir a depositarlo al inventario del centro urbano.
+○ Conseguir comida de las lagunas. Un aldeano puede extraer comida de una
+laguna a razón de una unidad cada tres segundos, necesitando consumir una
+unidad de comida de su inventario cada tres unidades de comida extraídas. El
+aldeano puede tener un máximo de quince unidades de comida en su inventario
+antes de tener que ir a depositarlo al inventario del centro urbano. El aldeano
+puede comer la comida que él mismo extrae.
+Para poder extraer recursos de un nodo, el aldeano debe estar ubicado en un
+nodo adyacente ortogonalmente al donde lo extrae, pudiendo haber solo un
+aldeano trabajando por nodo, pero varios aldeanos pueden trabajar en el mismo
+nodo si se ubican en nodos adyacentes diferentes.
+En caso de que un aldeano no pueda comer, este se quedará esperando a que
+una caravana le provea comida para poder continuar.
+
+● Las caravanas deben encargarse de:
+○ Llevar comida a los aldeanos y constructores que la necesiten. Las caravanas
+viajan del centro urbano a los nodos adyacentes ortogonalmente a donde hayan
+aldeanos o constructores trabajando para proveerles comida.
+○ Llevar oro y madera a los constructores que los necesiten. Las caravanas viajan
+del centro urbano a los nodos adyacentes ortogonalmente a donde están los
+constructores trabajando para proveerles materiales.
+Las caravanas sólo pueden llevar un tipo de recurso a la vez, y un máximo de
+treinta del mismo.
+
+● Los constructores deben encargarse de:
+○ Construir las atalayas. Los constructores designan un nodo de llanura donde
+construirán una atalaya, en caso de que en el nodo seleccionado se dé que los
+nodos adyacentes en un cuadrado de 2x2 también sean de llanura, construyen la
+versión de la atalaya más grande posible para esa casilla. Avanza a razón de un
+1% completado por nodo cada treinta segundos, y cada 1% del progreso
+consume un 1% de los materiales necesarios para construirla. Tras cada 1% del
+progreso el constructor necesita consumir una unidad de comida para poder
+seguir trabajando.
+Para poder construir en un nodo, el constructor debe estar ubicado en un nodo
+adyacente ortogonalmente al mismo, pudiendo haber solo un constructor
+trabajando por nodo, pero varios constructores pueden trabajar en el mismo
+nodo si se ubican en nodos adyacentes diferentes.
+En caso de que un constructor no pueda comer o no tenga los materiales
+necesarios para continuar, este se quedará esperando a que una caravana le
+provea los recursos necesarios para poder continuar.
+
+● Los centros urbanos pueden:
+○ Crear nuevas unidades. Tras un consumo de materiales, los centros urbanos
+pueden crear nuevas unidades, en nodos adyacentes al mismo en los cuales la
+unidad a crear pueda transitar, con estos costos:
+■ Un aldeano: 10 de comida; 5 de oro; 2 de madera.
+■ Un constructor: 10 de comida; 8 de oro; 15 de madera.
+■ Una caravana: 5 de comida, 20 de oro, 30 de madera.
+○ Refugiar a las unidades en caso de una alarma, 20 como máximo.
+
+● Las atalayas pueden:
+○ Refugiar a las unidades en caso de una alarma, a razón de 5 por nodo que
+ocupe la atalaya.
+○ Tener un tamaño de 1x1 nodos o 2x2 nodos.
+
+● Existen en el mapa dos tipos de agentes animales. “Conejos” y “leones”.
+● En el mapa se crean cuarenta conejos y quince leones.
+
+○ Los conejos deben:
+■ Ir a comer donde había árboles que fueron talados. Los conejos pueden
+decidir ir a comer a los nodos donde había árboles. Tardan tres segundos
+en comer. Para comer deben estar en el nodo.
+■ Escapar de los leones. Los conejos pueden decidir escapar en caso de
+que un león se acerque
+
+○ Los leones deben:
+■ Comer a los conejos. Los leones pueden decidir ir a comer a los conejos.
+Si alcanzan el nodo donde hay un conejo lo matan.
+■ Saquear las caravanas con comida. Los leones pueden decidir atacar a
+las caravanas con comida. Para que ocurra el león debe estar en el nodo
+de la caravana. En caso de que ocurra la caravana no es destruida pero
+pierde la comida que estaba llevando.
+
+● Las entidades solo pueden moverse de manera ortogonal, y con las siguientes
+velocidades:
+○ Aldeano: ocho nodos por segundo.
+○ Constructor: seis nodos por segundo.
+○ Caravana: cuatro nodos por segundo.
+○ Conejo: diez nodos por segundo.
+○ León: cinco nodos por segundo.
+
+● En caso de que un león saquee una caravana se da una alarma, la cual hace que todos
+los aldeanos, constructores y caravanas busquen refugio. La alarma dura diez segundos
+desde que todas las unidades logran refugiarse. Los aldeanos o constructores que no
+tengan donde refugiarse morirán.
+
+● Los agentes manejan su comportamiento con una FSM.
+● Cada uno de los tipos de agentes del centro urbano es capaz de navegar por el mapa
+utilizando el algoritmo de A*. Cada uno de estos agentes aplica distintos pesos a la
+transición entre tipos de nodos y puede o no atravesar distintos tipos de nodos de la
+siguiente manera:
+○ Llanura:
+■ Aldeano - Sin costo adicional
+■ Constructor - Sin costo adicional
+■ Caravana - Sin costo adicional
+○ Laguna:
+■ Aldeano - Intransitable
+■ Constructor - Intransitable
+■ Caravana - Intransitable
+○ Arena:
+■ Aldeano - Sin costo adicional
+■ Constructor - Sin costo adicional
+■ Caravana - 15% de costo adicional
+○ Montaña
+■ Aldeano - Sin costo adicional
+■ Constructor - 30% de costo adicional
+■ Caravana - Intransitable
+● Los agentes tienen calculados diagramas de voronoi para las siguientes puntos de
+interés:
+○ Aldeanos: hacia las minas de oro, árboles y lagunas.
+○ Constructores: hacia los nodos de llanura libres.
+○ Conejos: hacia los nodos donde árboles fueron talados.
+○ Agentes del centro urbano: Los edificios donde pueden refugiarse en caso de
+alarma.
+En caso de que uno de estos puntos de interés se cree o destruya, los agentes
+recalculan el diagrama.
+
+Los constructores tienen en cuenta el costo adicional de transitar los tiles de
+montaña a la hora de calcular su diagrama.
+● Si varios agentes del centro urbano se están moviendo cerca, evitan superponerse
+utilizando el algoritmo de Flocking, los parámetros de alignment, cohesión, separación y
+dirección de cada boid son calculados en un sistema de ECS.
+
+● Las condiciones de transición de las FSM de los agentes animales deben darse por
+outputs de redes neuronales.
+
+● La ejecución de las redes neuronales funcionan en ECS.
+
+● Una generación de los agentes animales dura tres minutos.
+
+● Si los conejos se extinguen, se tomará un save de genomas anteriores y se creará una
+nueva generación cruzando esos genomas, pero con una probabilidad y ratio de
+mutación mayores.
+● Ante la detección de un estancamiento del fitness promedio de una especie de agentes
+animales a lo largo de las generaciones, la red neuronal puede crecer tanto en capas
+como en neuronas por capa.
+
+Es posible en el menú de inicio cargar un archivo con genomas entrenados de los agentes
+animales en lugar de comenzar con genomas aleatorios. Los genomas cargados deben mostrar
+un comportamiento más inteligente que los aleatorios.
+
+Toda la lógica de la simulación y el código de los patrones y técnicas utilizadas debe realizarse
+sin dependencias al engine en una dll aparte. El engine solo actúa como renderizador, lectura de
+inputs, marcador de deltatime y demás funciones que solo puede desempeñar el mismo.
+Todos los agentes y entidades en escena se renderizan utilizando llamadas directas a GPU, no
+por componentes de renderer.
+
+Todas las características del examen deben poder ser comprobadas en una build

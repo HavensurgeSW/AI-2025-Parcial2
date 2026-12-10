@@ -33,6 +33,8 @@ public class GameManager : MonoBehaviour
     [SerializeField] private Material forestMaterial;
     [SerializeField] private Material depletedForestMaterial;
 
+    [SerializeField] private Material townCenterMaterial;
+
 
 
     [SerializeField] private TMPro.TextMeshProUGUI generationText;
@@ -120,22 +122,14 @@ public class GameManager : MonoBehaviour
             ResourceNode resource = node.ResourceNode;
             Material material;
 
-            if (resource != null && resource.Kind == ResourceKind.Wood)
+            material = node.Terrain switch
             {
-                material = resource.IsDepleted
-                    ? depletedForestMaterial
-                    : forestMaterial;
-            }
-            else
-            {
-                material = node.Terrain switch
-                {
-                    NodeTerrain.Plains => plainsMaterial,
-                    NodeTerrain.Water => lakeMaterial,
-                    NodeTerrain.Mountain => mountainMaterial,
-                    _ => null
-                };
-            }
+                NodeTerrain.Plains => plainsMaterial,
+                NodeTerrain.Water => lakeMaterial,
+                NodeTerrain.Mountain => mountainMaterial,
+                NodeTerrain.Desert => desertMaterial,
+                _ => null
+            };
 
             System.Numerics.Vector2 coordinate = node.GetCoordinate();
             DrawSquare(
@@ -143,6 +137,16 @@ public class GameManager : MonoBehaviour
                 material,
                 cellSize);
         }
+
+        foreach (TownCenter townCenter in simulation.townCenters)
+        {
+            System.Numerics.Vector2 coordinate = townCenter.Location.GetCoordinate();
+            DrawSquare(
+                GridToWorld(coordinate.X, coordinate.Y),
+                townCenterMaterial,
+                cellSize * 1.5f);
+        }
+
 
         foreach (Herbivore agent in simulation.herbivores)
         {
@@ -224,26 +228,26 @@ public class GameManager : MonoBehaviour
         simulation.LoadSimulationData();
     }
 
-    private void OnDrawGizmos()
-    {
-        if (gridSize.x <= 0 || gridSize.y <= 0 || cellSize <= 0f)
-            return;
+    //private void OnDrawGizmos()
+    //{
+    //    if (gridSize.x <= 0 || gridSize.y <= 0 || cellSize <= 0f)
+    //        return;
 
-        Gizmos.color = Color.gray;
+    //    Gizmos.color = Color.gray;
 
-        for (int x = 0; x < gridSize.x; x++)
-        {
-            for (int y = 0; y < gridSize.y; y++)
-            {
-                Vector3 center = new Vector3(
-                    (x ) * cellSize,
-                    (y ) * cellSize,
-                    0f);
+    //    for (int x = 0; x < gridSize.x; x++)
+    //    {
+    //        for (int y = 0; y < gridSize.y; y++)
+    //        {
+    //            Vector3 center = new Vector3(
+    //                (x ) * cellSize,
+    //                (y ) * cellSize,
+    //                0f);
 
-                Gizmos.DrawWireCube(center, new Vector3(cellSize, cellSize, 0f));
-            }
-        }
-    }
+    //            Gizmos.DrawWireCube(center, new Vector3(cellSize, cellSize, 0f));
+    //        }
+    //    }
+    //}
 }
 
 

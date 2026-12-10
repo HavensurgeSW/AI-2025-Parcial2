@@ -57,8 +57,11 @@ namespace MKFinal.Navigation.Graph
             {
                 for (int yOffset = -1; yOffset <= 1; yOffset++)
                 {
-                    if (xOffset == 0 && yOffset == 0)
+                    if ((xOffset == 0 && yOffset == 0) ||
+                        (xOffset != 0 && yOffset != 0))
+                    {
                         continue;
+                    }
 
                     NodeType candidate = GetNodeAt(
                         new Vector2(coordinate.X + xOffset, coordinate.Y + yOffset));

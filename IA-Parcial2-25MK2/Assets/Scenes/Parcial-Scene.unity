@@ -339,7 +339,7 @@ Transform:
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 19, y: 25.6, z: -59.4}
+  m_LocalPosition: {x: 47.3, y: 49.9, z: -95.1}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1217,9 +1217,13 @@ MonoBehaviour:
   herbMaterial: {fileID: 2100000, guid: a6f41cb51564ef94587f79223787f172, type: 2}
   happyHerbMaterial: {fileID: 2100000, guid: e4a3e169c53ed7a4b8da662f44547d01, type: 2}
   carcassMaterial: {fileID: 2100000, guid: ba8e8496694434743a80448b3a64f77c, type: 2}
-  woodMaterial: {fileID: 2100000, guid: 6dfc77cecd0ee3445bd12290f811b46f, type: 2}
   carnMaterial: {fileID: 2100000, guid: 28b99948b5559c944b0cac31c1d34d6b, type: 2}
-  scavMaterial: {fileID: 2100000, guid: a3071fafe287ae84ea2a5292c0cb0c4e, type: 2}
+  plainsMaterial: {fileID: 2100000, guid: 6dfc77cecd0ee3445bd12290f811b46f, type: 2}
+  lakeMaterial: {fileID: 2100000, guid: 239d15c25c83f9a45aba27df3c621aa1, type: 2}
+  mountainMaterial: {fileID: 2100000, guid: 48c3d1181ca1f1449bc68b660d02bc57, type: 2}
+  desertMaterial: {fileID: 2100000, guid: 19d48f1e5c5564240a3e654557d27340, type: 2}
+  forestMaterial: {fileID: 2100000, guid: b3606a5ccb43b8e48b6f2c60097782f5, type: 2}
+  depletedForestMaterial: {fileID: 2100000, guid: 38585b62e7d988f45ae3591cfb6ce5dc, type: 2}
   generationText: {fileID: 368828463}
   turnText: {fileID: 1945036987}
   herbBias: 0.5
