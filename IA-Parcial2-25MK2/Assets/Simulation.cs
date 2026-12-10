@@ -17,8 +17,11 @@ namespace IA_Library_MK2
     {
         public Graph<MapNode> graph;
 
-        private const int WoodAmountPerNode = 5;
-        private int maxWoodNodes = 100;
+        private const int WoodAmountPerNode = 100;
+        private const int FoodAmountPerLake = 100;
+        private const int GoldAmountPerNode = 100;
+        private const int GoldMineCount = 30;
+        private int maxWoodNodes = 200;
 
         GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
         int maxHerbivores = 40;
@@ -348,7 +351,7 @@ namespace IA_Library_MK2
             float mutRate = nd != null ? nd.mutationRate : 0.5f;
             if (extinct)
             {
-                SaveContigencyData(currentGeneration);
+                //SaveContigencyData(currentGeneration);
                 mutChance = Math.Min(1f, mutChance * 2f + 0.1f);
                 mutRate = Math.Min(1f, mutRate * 2f + 0.1f);
             }
@@ -386,13 +389,13 @@ namespace IA_Library_MK2
 
             if (finishedGeneration % 500 == 0)
             {
-                SaveSimulationData(finishedGeneration);
+                //SaveSimulationData(finishedGeneration);
             }
 
             currentGeneration++;
             currentTurn = 0;
 
-            RecreateWoodResources();
+            RecreateNaturalResources();
 
             System.Numerics.Vector2 dimensions = graph.GetGraphDimensions();
             int worldWidth = Math.Max(1, (int)dimensions.X);
@@ -606,7 +609,7 @@ namespace IA_Library_MK2
                     Genome[] prevGenomes = GeneticAlgorithm.GetGenomes(brains);
                     if (brainData != null) brainData.lastGenome = prevGenomes;
 
-                    SaveContigencyData(currentGeneration);
+                    //SaveContigencyData(currentGeneration);
 
                     int elite = brainData != null ? brainData.eliteCount : 6;
                     double increasedMutationChance = brainData != null
@@ -737,15 +740,8 @@ namespace IA_Library_MK2
 
             foreach (MapNode node in graph.nodes)
             {
-                System.Numerics.Vector2 coordinate = node.GetCoordinate();
-
-                if (!node.IsPlains() ||
-                    node.ResourceNode != null ||
-                    coordinate.Y < minY ||
-                    coordinate.Y >= maxY)
-                {
+                if (!node.IsPlains() || node.ResourceNode != null)
                     continue;
-                }
 
                 bool hasWorkSpot = false;
                 foreach (MapNode neighbor in graph.GetNeighbors(node))
@@ -786,9 +782,84 @@ namespace IA_Library_MK2
                     WoodAmountPerNode,
                     workSpots);
             }
+
+            foreach (MapNode lakeNode in graph.nodes)
+            {
+                if (!lakeNode.IsLake() || lakeNode.ResourceNode != null)
+                    continue;
+
+                List<MapNode> fishingSpots = new List<MapNode>();
+
+                foreach (MapNode neighbor in graph.GetNeighbors(lakeNode))
+                {
+                    if (!neighbor.IsBlocked())
+                        fishingSpots.Add(neighbor);
+                }
+
+                lakeNode.ResourceNode = new ResourceNode(
+                    ResourceKind.Food,
+                    FoodAmountPerLake,
+                    fishingSpots);
+            }
+
+            List<MapNode> mountainCandidates = new List<MapNode>();
+            int existingGoldMineCount = 0;
+
+            foreach (MapNode mountainNode in graph.nodes)
+            {
+                if (mountainNode.ResourceNode?.Kind == ResourceKind.Gold)
+                {
+                    existingGoldMineCount++;
+                    continue;
+                }
+
+                if (!mountainNode.IsMountain() || mountainNode.ResourceNode != null)
+                    continue;
+
+                bool hasWorkSpot = false;
+                foreach (MapNode neighbor in graph.GetNeighbors(mountainNode))
+                {
+                    if (!neighbor.IsBlocked())
+                    {
+                        hasWorkSpot = true;
+                        break;
+                    }
+                }
+
+                if (hasWorkSpot)
+                    mountainCandidates.Add(mountainNode);
+            }
+
+            for (int i = mountainCandidates.Count - 1; i > 0; i--)
+            {
+                int swapIndex = random.Next(i + 1);
+                MapNode temporary = mountainCandidates[i];
+                mountainCandidates[i] = mountainCandidates[swapIndex];
+                mountainCandidates[swapIndex] = temporary;
+            }
+
+            int remainingGoldMines = Math.Max(0, GoldMineCount - existingGoldMineCount);
+            int goldMineCount = Math.Min(remainingGoldMines, mountainCandidates.Count);
+
+            for (int i = 0; i < goldMineCount; i++)
+            {
+                MapNode mountainNode = mountainCandidates[i];
+                List<MapNode> workSpots = new List<MapNode>();
+
+                foreach (MapNode neighbor in graph.GetNeighbors(mountainNode))
+                {
+                    if (!neighbor.IsBlocked())
+                        workSpots.Add(neighbor);
+                }
+
+                mountainNode.ResourceNode = new ResourceNode(
+                    ResourceKind.Gold,
+                    GoldAmountPerNode,
+                    workSpots);
+            }
         }
 
-        private void RecreateWoodResources()
+        private void RecreateNaturalResources()
         {
             foreach (MapNode node in graph.nodes)
             {
@@ -959,213 +1030,7 @@ namespace IA_Library_MK2
             int y = random.Next(minY, maxY + 1);
             return new MKUtil.Vector2(x, y);
         }
-        // -----------------------
-        // Save helpers
-        // -----------------------
-#if UNITY_EDITOR
-        // Editor: persist under Unity's persistent data path
-        private static string GetSaveRoot()
-        {
 
-            return "test";
-            //return Application.persistentDataPath;
-        }
-#else
-            // Player build: keep using the executable directory
-            return AppDomain.CurrentDomain.BaseDirectory;
-#endif
-        private string GetRoleName(NeuralData nd)
-        {
-            if (nd == null) return "unknown";
-            if (nd == herbStateBrainData) return "herb_state";
-            if (nd == herbMoveBrainData) return "herb_move";
-            if (nd == herbEatBrainData) return "herb_eat";
-            if (nd == herbEscapeBrainData) return "herb_escape";
-            if (nd == carnStateBrainData) return "carn_state";
-            if (nd == carnMoveBrainData) return "carn_move";
-            if (nd == carnEatBrainData) return "carn_eat";
-
-            return "generic";
-        }
-
-
-        public void SaveSimulationData(int generation)
-        {
-            if (epochData == null || epochData.Count == 0) return;
-
-            try
-            {
-                string root = GetSaveRoot();
-                string savesDir = Path.Combine(root, "saves");
-                string toLoadDir = Path.Combine(root, "ToLoad");
-
-                Directory.CreateDirectory(savesDir);
-                Directory.CreateDirectory(toLoadDir);
-
-                for (int i = 0; i < epochData.Count; i++)
-                {
-                    var nd = epochData[i];
-                    if (nd == null) continue;
-
-                    var data = SaveSystem.FromNeuralData(nd);
-                    if (data == null) continue;
-
-                    string role = GetRoleName(nd);
-                    string fileName = $"brain_{role}_gen{generation}_idx{i}.json";
-                    string path = Path.Combine(savesDir, fileName);
-
-                    SaveSystem.SaveBrain(path, data, prettyPrint: true);
-                }
-            }
-            catch (Exception)
-            {
-                // swallow to avoid crashing simulation on IO errors
-            }
-        }
-
-        public void SaveContigencyData(int generation)
-        {
-            if (epochData == null || epochData.Count == 0) return;
-
-            try
-            {
-                string root = GetSaveRoot();
-                string contingencyDir = Path.Combine(root, "Contigency");
-
-                Directory.CreateDirectory(contingencyDir);
-
-                var existingFiles = Directory.GetFiles(contingencyDir, "*", SearchOption.TopDirectoryOnly);
-                foreach (var f in existingFiles)
-                {
-                    try { File.Delete(f); } catch { }
-                }
-
-                for (int i = 0; i < epochData.Count; i++)
-                {
-                    var nd = epochData[i];
-                    if (nd == null) continue;
-
-                    var data = SaveSystem.FromNeuralData(nd);
-                    if (data == null) continue;
-
-                    string role = GetRoleName(nd);
-                    string fileName = $"brain_{role}.json";
-                    string path = Path.Combine(contingencyDir, fileName);
-
-                    SaveSystem.SaveBrain(path, data, prettyPrint: true);
-                }
-            }
-            catch (Exception)
-            {
-                // swallow to avoid crashing simulation on IO errors
-            }
-        }
-
-        public bool LoadSimulationData()
-        {
-            currentGeneration = herbivoreFreezeGenerations + 1;
-            bool appliedAny = false;
-
-            string root = GetSaveRoot();
-            string toLoadDir = Path.Combine(root, "ToLoad");
-
-            if (!Directory.Exists(toLoadDir))
-                return false;
-
-
-            var files = Directory.GetFiles(toLoadDir, "brain_*.json", SearchOption.TopDirectoryOnly);
-            foreach (var file in files)
-            {
-                var bs = SaveSystem.LoadBrain(file);
-                if (bs == null) continue;
-
-                // Parse role from filename "brain_{role}_..."
-                string fname = Path.GetFileName(file);
-                string role = "unknown";
-                int start = fname.IndexOf("brain_");
-                if (start >= 0)
-                {
-                    start += "brain_".Length;
-                    // role ends at next '_' or end of string
-                    int endUnderscore = fname.IndexOf('_', start);
-                    int endDot = fname.IndexOf(".json", start, StringComparison.Ordinal);
-                    int end = (endUnderscore > start) ? endUnderscore : endDot;
-                    if (end > start)
-                        role = fname.Substring(start, end - start);
-                }
-
-                var loadedND = SaveSystem.ToNeuralData(bs);
-
-                float[] flatWeights = null;
-                if (bs.LayerWeights != null && bs.LayerWeights.Count > 0)
-                {
-                    int total = bs.LayerWeights.Sum(l => (l.Weights?.Length) ?? 0);
-                    if (total > 0)
-                    {
-                        flatWeights = new float[total];
-                        int off = 0;
-                        foreach (var lw in bs.LayerWeights)
-                        {
-                            if (lw.Weights == null) continue;
-                            Array.Copy(lw.Weights, 0, flatWeights, off, lw.Weights.Length);
-                            off += lw.Weights.Length;
-                        }
-                    }
-                }
-
-                List<NeuralNetwork> targetList = null;
-                NeuralData targetNd = null;
-                switch (role)
-                {
-                    case "herb_state": targetList = herbStateBrain; targetNd = herbStateBrainData; break;
-                    case "herb_move": targetList = herbMoveBrain; targetNd = herbMoveBrainData; break;
-                    case "herb_eat": targetList = herbEatBrain; targetNd = herbEatBrainData; break;
-                    case "herb_escape": targetList = herbEscapeBrain; targetNd = herbEscapeBrainData; break;
-                    case "carn_state": targetList = carnStateBrain; targetNd = carnStateBrainData; break;
-                    case "carn_move": targetList = carnMoveBrain; targetNd = carnMoveBrainData; break;
-                    case "carn_eat": targetList = carnEatBrain; targetNd = carnEatBrainData; break;
-                    default: targetList = null; targetNd = null; break;
-                }
-
-                // Apply GA params to the NeuralData object if present
-                if (loadedND != null && targetNd != null)
-                {
-                    targetNd.eliteCount = loadedND.eliteCount;
-                    targetNd.mutationChance = loadedND.mutationChance;
-                    targetNd.mutationRate = loadedND.mutationRate;
-                    targetNd.generationCount = loadedND.generationCount;
-                }
-
-                // Apply weights to each runtime brain instance so agent references remain valid
-                if (targetList != null && flatWeights != null && flatWeights.Length > 0)
-                {
-                    for (int i = 0; i < targetList.Count; i++)
-                    {
-                        targetList[i].SetWeights(flatWeights);
-                        if (bs.Inputs != null) targetList[i].inputs = (float[])bs.Inputs.Clone();
-                        if (bs.Outputs != null) targetList[i].outputs = (float[])bs.Outputs.Clone();
-                    }
-
-                    foreach (var e in AIentities)
-                    {
-                        ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
-                        ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
-                        ECSManager.GetComponent<OutputLayerComponent>(e.Key).layer = e.Value.GetOutputLayer();
-                    }
-
-                    appliedAny = true;
-                }
-                else
-                {
-                    if (targetNd != null)
-                    {
-                        appliedAny = true;
-                    }
-                }
-            }
-
-            return appliedAny;
-        }
         public ResourceNode GetNearestWoodResourceNode(MKUtil.Vector2 position)
         {
             ResourceNode nearestResource = null;
@@ -1262,8 +1127,7 @@ namespace IA_Library_MK2
                     node=>new Villager(node.GetCoordinate(), 8, graph),
                     node=>new Caravan(node.GetCoordinate(), 4, graph, ResourceKind.Food),
                     node=>new Builder(node.GetCoordinate(), 6, graph)
-                    );
-                UnityEngine.Debug.Log($"Town at {town.Location.GetCoordinate()} created with {town.Units.Count} units.");
+                    );                
             }
         }
 

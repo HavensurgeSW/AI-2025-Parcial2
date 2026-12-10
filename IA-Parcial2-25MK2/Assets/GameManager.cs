@@ -33,6 +33,7 @@ public class GameManager : MonoBehaviour
 
     [SerializeField] private Material forestMaterial;
     [SerializeField] private Material depletedForestMaterial;
+    [SerializeField] private Material goldMineMaterial;
 
     [SerializeField] private Material townCenterMaterial;
     [SerializeField] private Material villagerMaterial;
@@ -124,9 +125,8 @@ public class GameManager : MonoBehaviour
         foreach (MapNode node in graph.nodes)
         {
             ResourceNode resource = node.ResourceNode;
-            Material material;
 
-            material = node.Terrain switch
+            Material terrainMaterial = node.Terrain switch
             {
                 NodeTerrain.Plains => plainsMaterial,
                 NodeTerrain.Water => lakeMaterial,
@@ -136,10 +136,33 @@ public class GameManager : MonoBehaviour
             };
 
             System.Numerics.Vector2 coordinate = node.GetCoordinate();
-            DrawSquare(
-                GridToWorld(coordinate.X, coordinate.Y),
-                material,
-                cellSize);
+            Vector3 position = GridToWorld(coordinate.X, coordinate.Y);
+
+            DrawSquare(position, terrainMaterial, cellSize);
+
+            Material resourceMaterial = null;
+            if (resource != null)
+            {
+                resourceMaterial = resource.Kind switch
+                {
+                    ResourceKind.Wood => resource.IsDepleted
+                        ? depletedForestMaterial
+                        : forestMaterial,
+                    ResourceKind.Gold => goldMineMaterial,
+                    _ => null
+                };
+            }
+
+            if (resourceMaterial != null)
+            {
+                Vector3 resourcePosition = position;
+                resourcePosition.z -= 1.0f;
+
+                DrawSquare(
+                    resourcePosition,
+                    resourceMaterial,
+                    cellSize * 0.75f);
+            }
         }
 
         foreach (TownCenter townCenter in simulation.townCenters)
@@ -243,12 +266,12 @@ public class GameManager : MonoBehaviour
 
     public void SaveGeneration()
     {
-        simulation.SaveSimulationData(simulation.currentGeneration);
+        //simulation.SaveSimulationData(simulation.currentGeneration);
     }
 
     public void LoadGeneration()
     {
-        simulation.LoadSimulationData();
+        //simulation.LoadSimulationData();
     }
 
     //private void OnDrawGizmos()
