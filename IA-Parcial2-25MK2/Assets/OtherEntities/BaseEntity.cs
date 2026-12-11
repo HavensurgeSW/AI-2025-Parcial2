@@ -26,13 +26,18 @@ namespace MKFinal.Entities
 
         private bool spawnNotified;
 
-        public BaseEntity(Vector2 position, int moveSpeed, Graph<MapNode> graph, int inventoryCapacityPerResource = Inventory.DefaultCapacityPerResource)        
+        public BaseEntity(
+            Vector2 position,
+            int moveSpeed,
+            Graph<MapNode> graph,
+            int inventoryCapacityPerResource = Inventory.DefaultCapacityPerResource,
+            int inventoryFoodCapacity = Inventory.DefaultCapacityPerResource)
         {
             this.position = position;
             this.moveSpeed = moveSpeed;
             this.graph = graph;
             this.id = Guid.NewGuid();
-            inventory = new Inventory(inventoryCapacityPerResource);
+            inventory = new Inventory(inventoryCapacityPerResource, inventoryFoodCapacity);
         }
 
         public void SetTargetPosition(MapNode target)

@@ -11,8 +11,10 @@ namespace MKFinal.Entities
     public class Villager : BaseEntity
     {
         public const int CarryCapacityPerResource = 15;
+        public const int CarryCapacityFood = 30;
+
         public Villager(Vector2 position, int moveSpeed, Graph<MapNode> graph)
-            : base(position, moveSpeed, graph, CarryCapacityPerResource)
+            : base(position, moveSpeed, graph, CarryCapacityPerResource, CarryCapacityFood)
         {
             fsm = new FSM<State, Flags>(State.Idle);
             fsm.AddState<VillagerIdle>(State.Idle);
@@ -93,19 +95,16 @@ namespace MKFinal.Entities
             fsm.SetTransition(State.Depositing, Flags.OnTargetDepleted, State.Idle);
         }
 
-        public void Tick()
-        {
-            Tick(Time.deltaTime);
-        }
-
         public void Tick(float deltaTime)
         {
-            if (deltaTime < 0.0f || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime))
-                throw new ArgumentOutOfRangeException(nameof(deltaTime));
+            if (currentResource != null && currentResource.IsDepleted)
+                townCenter?.TryAssignResourceNode(this);
 
             currentDeltaTime = deltaTime;
             fsm.Tick();
         }
+
+
 
         public void TriggerFlag(Flags flag)
         {
@@ -118,7 +117,12 @@ namespace MKFinal.Entities
             if (!TryReserveReachableWorkSpot(resource, startNode, out MapNode workSpot))
                 return false;
 
+            ResourceNode previousResource = currentResource;
             currentResource = resource;
+
+            if (!ReferenceEquals(previousResource, resource))
+                previousResource?.ReleaseReservation(id);
+
             SetTargetPosition(workSpot);
             return true;
         }

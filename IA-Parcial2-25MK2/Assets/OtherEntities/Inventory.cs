@@ -11,14 +11,21 @@ namespace MKFinal.Entities
         private int food;
 
         public int CapacityPerResource { get; }
+        public int FoodCapacity { get; }
         public int Gold => gold;
         public int Wood => wood;
         public int Food => food;
-        public int RemainingFoodCapacity => CapacityPerResource - food;
+        public int RemainingFoodCapacity => FoodCapacity - food;
 
         public Inventory(int capacityPerResource = DefaultCapacityPerResource)
+            : this(capacityPerResource, DefaultCapacityPerResource)
+        {
+        }
+
+        public Inventory(int capacityPerResource, int foodCapacity)
         {
             CapacityPerResource = capacityPerResource;
+            FoodCapacity = foodCapacity;
         }
 
         public bool AddGold(int amount)
@@ -40,7 +47,7 @@ namespace MKFinal.Entities
         public bool AddFood(int amount)
         {
             if (amount > 0)
-                food += Math.Min(amount, CapacityPerResource - food);
+                food += Math.Min(amount, FoodCapacity - food);
 
             return IsFoodFull;
         }
@@ -79,7 +86,7 @@ namespace MKFinal.Entities
 
         public bool IsGoldFull => gold >= CapacityPerResource;
         public bool IsWoodFull => wood >= CapacityPerResource;
-        public bool IsFoodFull => food >= CapacityPerResource;
+        public bool IsFoodFull => food >= FoodCapacity;
         public bool IsAnyFull => IsGoldFull || IsWoodFull || IsFoodFull;
     }
 }

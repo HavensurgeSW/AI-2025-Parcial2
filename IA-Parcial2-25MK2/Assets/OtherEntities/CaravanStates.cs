@@ -297,6 +297,7 @@ namespace MKFinal.Entities.States
         {
             if (inventory == null ||
                 destination == null ||
+                destination.IsDepleted ||
                 inventory.Food <= 0)
             {
                 return false;
@@ -336,12 +337,18 @@ namespace MKFinal.Entities.States
         public override BehaviourActions GetOnTickBehaviours(params object[] parameters)
         {
             bool loadCompleted = false;
+            Func<bool> canLoadFood = parameters[2] as Func<bool>;
 
             BehaviourActions behaviourActions = new BehaviourActions();
             behaviourActions.AddMainThreadableBehaviour(0, () =>
             {
-                if (inventory == null || townCenter == null)
+                if (inventory == null ||
+                    townCenter == null ||
+                    canLoadFood == null ||
+                    !canLoadFood())
+                {
                     return;
+                }
 
                 int foodCapacity = inventory.RemainingFoodCapacity;
                 int withdrawnFood = townCenter.WithdrawFood(foodCapacity);

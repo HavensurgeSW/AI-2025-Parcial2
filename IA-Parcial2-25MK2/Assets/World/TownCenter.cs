@@ -32,6 +32,16 @@ namespace MKFinal.World
             MapNode graphLocation = graph.GetNodeAt(location.GetCoordinate());
             Location = graphLocation;
             this.graph = graph;
+
+            HashSet<ResourceNode> subscribedResources = new HashSet<ResourceNode>();
+
+            foreach (MapNode node in graph.nodes)
+            {
+                ResourceNode resource = node.ResourceNode;
+                if (resource != null && subscribedResources.Add(resource))
+                    resource.WorkerStarted += HandleWorkerStarted;
+            }
+            Food = 500;
         }
 
         public bool TryDepositResources(int gold, int wood, int food)
@@ -114,7 +124,7 @@ namespace MKFinal.World
         }
 
         public bool ReleaseFromShelter(BaseEntity unit)
-        {   
+        {
             return shelteredUnitIds.Remove(unit.id);
         }
 
@@ -123,7 +133,7 @@ namespace MKFinal.World
             shelteredUnitIds.Clear();
         }
 
-        private bool CreateInitialUnits(int count,TownUnitType unitType, Func<MapNode, BaseEntity> factory, List<BaseEntity> createdUnits)
+        private bool CreateInitialUnits(int count, TownUnitType unitType, Func<MapNode, BaseEntity> factory, List<BaseEntity> createdUnits)
         {
             for (int i = 0; i < count; i++)
             {
@@ -170,7 +180,7 @@ namespace MKFinal.World
             {
                 TownUnitType.Villager => (10, 5, 2),
                 TownUnitType.Constructor => (10, 8, 15),
-                TownUnitType.Caravan => (5, 20, 30)                
+                TownUnitType.Caravan => (5, 20, 30)
             };
         }
 
@@ -182,6 +192,108 @@ namespace MKFinal.World
             int withdrawn = Math.Min(amount, Food);
             Food -= withdrawn;
             return withdrawn;
+        }
+        private void HandleWorkerStarted(ResourceNode resource, Guid workerId)
+        {
+            bool ownsWorker = false;
+
+            foreach (BaseEntity unit in units)
+            {
+                if (unit.id == workerId)
+                {
+                    ownsWorker = true;
+                    break;
+                }
+            }
+
+            if (!ownsWorker ||
+                resource == null ||
+                resource.IsDepleted ||
+                resource.AssignedCaravanCount > 0)
+            {
+                return;
+            }
+
+            MapNode destination = null;
+            foreach (MapNode node in graph.nodes)
+            {
+                if (ReferenceEquals(node.ResourceNode, resource))
+                {
+                    destination = node;
+                    break;
+                }
+            }
+
+            if (destination == null)
+                return;
+
+            foreach (BaseEntity unit in units)
+            {
+                if (!(unit is Caravan caravan) ||
+                    caravan.AssignedFoodNode != null ||
+                    !caravan.TryClaimFoodNode(resource))
+                {
+                    continue;
+                }
+
+                caravan.SetTargetPosition(destination);
+                System.Numerics.Vector2 coordinate = destination.GetCoordinate();
+                return;
+            }
+        }
+
+        public bool TryAssignResourceNode(Caravan caravan)
+        {
+            foreach (MapNode node in graph.nodes)
+            {
+                ResourceNode resource = node.ResourceNode;
+
+                if (resource.Kind != caravan.CargoKind || resource.IsDepleted ||
+                    !caravan.TryClaimResourceNode(resource))
+                {
+                    continue;
+                }
+
+                caravan.SetTargetPosition(node);
+                return true;
+            }
+
+            return false;
+        }
+        public bool TryAssignResourceNode(Villager villager)
+        {
+            ResourceNode depletedResource = villager.currentResource;
+            depletedResource.ReleaseReservation(villager.id);
+
+            List<(ResourceNode Resource, double Distance)> candidates = new List<(ResourceNode Resource, double Distance)>();
+            HashSet<ResourceNode> visitedResources = new HashSet<ResourceNode>();
+
+            foreach (MapNode node in graph.nodes)
+            {
+                ResourceNode resource = node.ResourceNode;
+                if (resource == null || resource.Kind != depletedResource.Kind || resource.IsDepleted || !visitedResources.Add(resource))
+                {
+                    continue;
+                }
+
+                System.Numerics.Vector2 coordinate = node.GetCoordinate();
+                double deltaX = coordinate.X - villager.position.X;
+                double deltaY = coordinate.Y - villager.position.Y;
+
+                candidates.Add((
+                    resource,
+                    deltaX * deltaX + deltaY * deltaY));
+            }
+
+            candidates.Sort((left, right) => left.Distance.CompareTo(right.Distance));
+
+            foreach (var candidate in candidates)
+            {
+                if (villager.TryAssignResource(candidate.Resource))
+                    return true;
+            }
+
+            return false;
         }
     }
 }

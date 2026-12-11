@@ -47,6 +47,7 @@ public class GameManager : MonoBehaviour
 
     [SerializeField] private TMPro.TextMeshProUGUI generationText;
     [SerializeField] private TMPro.TextMeshProUGUI turnText;
+    [SerializeField] private TMPro.TextMeshProUGUI townCenterResourcesText;
 
     private BrainModel herbStateBrain;
     private BrainModel herbMoveBrain;
@@ -108,11 +109,10 @@ public class GameManager : MonoBehaviour
         if (run)
             simulation.UpdateSimulation(Time.deltaTime);
 
-        if (generationText != null)
-            generationText.text = $"Generation: {simulation.currentGeneration}";
+        generationText.text = $"Generation: {simulation.currentGeneration}";
+        turnText.text = $"Turn: {simulation.currentTurn}/{maxTurnsPerGen}";
 
-        if (turnText != null)
-            turnText.text = $"Turn: {simulation.currentTurn}/{maxTurnsPerGen}";
+        UpdateTownCenterResourcesText();
     }
 
     private void OnRenderObject()
@@ -276,6 +276,26 @@ public class GameManager : MonoBehaviour
     public void LoadGeneration()
     {
         //simulation.LoadSimulationData();
+    }
+
+    private void UpdateTownCenterResourcesText()
+    {
+        if (townCenterResourcesText == null || simulation == null)
+            return;
+
+        string text = string.Empty;
+
+        for (int i = 0; i < simulation.townCenters.Count; i++)
+        {
+            TownCenter townCenter = simulation.townCenters[i];
+
+            if (i > 0)
+                text += "\n";
+
+            text += $"T{i + 1}: G: {townCenter.Gold} W: {townCenter.Wood} F: {townCenter.Food}";
+        }
+
+        townCenterResourcesText.text = text;
     }
 
     private void DrawVoronoi(int diagram)

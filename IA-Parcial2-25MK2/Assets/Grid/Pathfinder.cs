@@ -316,4 +316,11 @@ namespace MKFinal.Navigation
             return default;
         }
     }
+
+    public enum PathfinderMovementType
+    {
+        Villager,
+        Builder,
+        Caravan
+    }
 }

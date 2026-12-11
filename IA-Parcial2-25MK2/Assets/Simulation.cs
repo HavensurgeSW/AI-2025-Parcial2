@@ -24,7 +24,7 @@ namespace IA_Library_MK2
         private const int FoodAmountPerLake = 100;
         private const int GoldAmountPerNode = 100;
         private const int GoldMineCount = 30;
-        private int maxWoodNodes = 200;
+        private int maxWoodNodes = 40;
 
         GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
         int maxHerbivores = 40;
@@ -160,6 +160,7 @@ namespace IA_Library_MK2
             CreateEntities();
             CreateECSEntities();
             CreateTownCenters();
+            SubscribeToResourceDepletion();
             ComputeVoronoi();
             CreateStartingVillagers();
         }
@@ -167,17 +168,18 @@ namespace IA_Library_MK2
         {
             if (currentTurn < maxTurnsPerGen)
             {
-                SettingBrain(deltaTime);
-                UpdateInputs();
-                ECSManager.Tick(deltaTime);
-                UpdateOutputs(deltaTime);
+                //SettingBrain(deltaTime);
+                //UpdateInputs();
+                //ECSManager.Tick(deltaTime);
+                //UpdateOutputs(deltaTime);
                 TickTownUnits(deltaTime);
                 currentTurn++;
             }
             else
             {
-                Epoch();
-                NewGeneration();
+                //Epoch();
+                //NewGeneration();
+                currentTurn = 0;
             }
         }
 
@@ -871,13 +873,13 @@ namespace IA_Library_MK2
 
         private void RecreateNaturalResources()
         {
-            foreach (MapNode node in graph.nodes)
-            {
-                if (node.ResourceNode != null && node.ResourceNode.Kind == ResourceKind.Wood)
-                    node.ResourceNode = null;
-            }
+            //foreach (MapNode node in graph.nodes)
+            //{
+            //    if (node.ResourceNode != null && node.ResourceNode.Kind == ResourceKind.Wood)
+            //        node.ResourceNode = null;
+            //}
 
-            CreateNaturalResources();
+            //CreateNaturalResources();
         }
         private void CreateECSEntities()
         {
@@ -1125,7 +1127,7 @@ namespace IA_Library_MK2
         private void CreateTownCenters()
         {
             TownCenter town1 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(27,12)), graph);
-            TownCenter town2 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(72, 57)), graph);
+            TownCenter town2 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(82, 52)), graph);
             TownCenter town3 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(22, 82)), graph);
             townCenters.Add(town1);
             townCenters.Add(town2);
@@ -1134,6 +1136,14 @@ namespace IA_Library_MK2
 
         private void CreateStartingVillagers()
         {
+            ResourceKind[] resourceKinds =
+            {
+                ResourceKind.Gold,
+                ResourceKind.Wood,
+                ResourceKind.Food
+            };
+            int resourceIndex = 0;
+
             foreach (TownCenter town in townCenters)
             {
                 town.CreateStartingPopulation(
@@ -1146,16 +1156,11 @@ namespace IA_Library_MK2
                 {
                     if (unit is Villager villager)
                     {
-                        System.Random random = new System.Random();
-                        ResourceKind[] kinds = (ResourceKind[])System.Enum.GetValues(typeof(ResourceKind));
-                        ResourceKind kind = kinds[random.Next(kinds.Length)];
-                        AssignVillagerToResource(villager, kind);
-                        UnityEngine.Debug.Log($"Assigned villager at {villager.position} to resource kind {kind}");
-
+                        AssignVillagerToResource(villager, resourceKinds[resourceIndex]);
+                        resourceIndex = (resourceIndex + 1) % resourceKinds.Length;
                     }
                 }
             }
-            
         }
         private bool AssignVillagerToResource(Villager villager, ResourceKind kind)
         {
@@ -1254,6 +1259,66 @@ namespace IA_Library_MK2
         {
             System.Numerics.Vector2 coordinate = node.GetCoordinate();
             return new VoronoiCoordinate((int)coordinate.X, (int)coordinate.Y);
+        }
+
+        private void SubscribeToResourceDepletion()
+        {
+            var subscribedResources = new HashSet<ResourceNode>();
+
+            foreach (MapNode node in graph.nodes)
+            {
+                ResourceNode resource = node.ResourceNode;
+                if (resource != null && subscribedResources.Add(resource))
+                    resource.Depleted += HandleResourceDepleted;
+            }
+        }
+
+        private void HandleResourceDepleted(ResourceNode resource)
+        {
+            if (resource == null)
+                return;
+
+            System.Numerics.Vector2 dimensions = graph.GetGraphDimensions();
+            var mapSize = new VoronoiCoordinate((int)dimensions.X, (int)dimensions.Y);
+
+            RecomputeResourceVoronoi(ResourceKind.Food, mapSize);
+            RecomputeResourceVoronoi(ResourceKind.Gold, mapSize);
+            RecomputeResourceVoronoi(ResourceKind.Wood, mapSize);
+        }
+
+        private void RecomputeResourceVoronoi(ResourceKind kind, VoronoiCoordinate mapSize)
+        {
+            switch (kind)
+            {
+                case ResourceKind.Food:
+                    foodVoronoi = Voronoi.ComputeNearestLookupBruteForce(
+                        graph,
+                        GetResourceSites(ResourceKind.Food, false),
+                        mapSize,
+                        true);
+                    break;
+
+                case ResourceKind.Gold:
+                    goldVoronoi = Voronoi.ComputeNearestLookupBruteForce(
+                        graph,
+                        GetResourceSites(ResourceKind.Gold, false),
+                        mapSize,
+                        true);
+                    break;
+
+                case ResourceKind.Wood:
+                    woodVoronoi = Voronoi.ComputeNearestLookupBruteForce(
+                        graph,
+                        GetResourceSites(ResourceKind.Wood, false),
+                        mapSize,
+                        true);
+                    depletedWoodVoronoi = Voronoi.ComputeNearestLookupBruteForce(
+                        graph,
+                        GetResourceSites(ResourceKind.Wood, true),
+                        mapSize,
+                        true);
+                    break;
+            }
         }
     }
 }

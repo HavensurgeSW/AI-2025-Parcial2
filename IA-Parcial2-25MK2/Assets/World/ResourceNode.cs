@@ -166,6 +166,10 @@ namespace MKFinal.World
 
             int taken = Math.Min(requested, Amount);
             Amount -= taken;
+
+            if (IsDepleted)
+                Depleted?.Invoke(this);
+
             return taken;
         }
 
@@ -236,6 +240,17 @@ namespace MKFinal.World
 
             lock (reservationLock)
                 return caravanReservations.Remove(caravanId);
+        }
+
+        public event Action<ResourceNode, Guid> WorkerStarted;
+        public event Action<ResourceNode> Depleted;
+
+        public void NotifyWorkerStarted(Guid workerId)
+        {
+            if (workerId == Guid.Empty || IsDepleted)
+                return;
+
+            WorkerStarted?.Invoke(this, workerId);
         }
     }
 }

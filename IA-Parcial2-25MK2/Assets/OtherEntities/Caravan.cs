@@ -14,9 +14,12 @@ namespace MKFinal.Entities
         public const int DefaultCarryCapacityPerResource = 30;
 
         private ResourceNode assignedFoodNode;
+        private ResourceNode assignedResourceNode;
+        private bool awaitingResourceNode;
 
         public ResourceKind CargoKind { get; }
         public ResourceNode AssignedFoodNode => assignedFoodNode;
+        public ResourceNode AssignedResourceNode => assignedResourceNode;
 
         public Caravan(
             Vector2 position,
@@ -65,7 +68,14 @@ namespace MKFinal.Entities
             fsm.AddState<CaravanExtract>(
                 State.Extracting,
                 onEnterParameters: () => new object[] { inventory, townCenter },
-                onTickParameters: () => new object[] { inventory, townCenter });
+                onTickParameters: () => new object[]
+                {
+                    inventory,
+                    townCenter,
+                    new Func<bool>(() =>
+                        assignedFoodNode != null &&
+                        !assignedFoodNode.IsDepleted)
+                });
             fsm.AddState<VillagerSeekingRefuge>(
                 State.Fleeing,
                 onTickParameters: () => new object[]
@@ -81,14 +91,13 @@ namespace MKFinal.Entities
                 });
             fsm.AddState<VillagerSheltered>(State.Sheltered);
 
-            fsm.SetTransition(State.Idle, Flags.OnSpawned, State.MoveToTarget);
+            fsm.SetTransition(State.Idle, Flags.OnSpawned, State.MoveToTown);
             fsm.SetTransition(State.MoveToTarget, Flags.OnTargetReach, State.Depositing);
             fsm.SetTransition(State.Depositing, Flags.OnInventoryEmpty, State.MoveToTown);
             fsm.SetTransition(State.MoveToTown, Flags.OnTargetReach, State.Extracting);
 
             fsm.SetTransition(State.Depositing, Flags.OnDepositComplete, State.MoveToTown);
             fsm.SetTransition(State.Extracting, Flags.OnInventoryFull, State.MoveToTarget);
-
 
             fsm.SetTransition(State.Idle, Flags.AlarmRaised, State.Fleeing);
             fsm.SetTransition(State.MoveToTarget, Flags.AlarmRaised, State.Fleeing);
@@ -106,6 +115,11 @@ namespace MKFinal.Entities
                 Flags.AlarmCleared,
                 State.MoveToTarget,
                 () => townCenter?.ReleaseFromShelter(this));
+
+            fsm.SetTransition(State.MoveToTarget, Flags.OnTargetDepleted, State.MoveToTown);
+            fsm.SetTransition(State.Depositing, Flags.OnTargetDepleted, State.MoveToTown);
+            fsm.SetTransition(State.Extracting, Flags.OnTargetDepleted, State.MoveToTown);
+            fsm.SetTransition(State.Extracting, Flags.OnSpawned, State.MoveToTown);
         }
 
         public bool TryClaimFoodNode(ResourceNode node)
@@ -141,6 +155,29 @@ namespace MKFinal.Entities
             return false;
         }
 
+        public bool TryClaimResourceNode(ResourceNode node)
+        {
+            if (node == null || node.Kind != CargoKind)
+                return false;
+
+            if (ReferenceEquals(assignedResourceNode, node))
+            {
+                awaitingResourceNode = false;
+                return node.TryReserveCaravan(id);
+            }
+
+            if (!node.TryReserveCaravan(id))
+                return false;
+
+            ResourceNode previousNode = assignedResourceNode;
+            assignedResourceNode = node;
+            currentResource = node;
+            awaitingResourceNode = false;
+
+            previousNode?.ReleaseCaravanReservation(id);
+            return true;
+        }
+
         public void ReleaseFoodNodeClaim()
         {
             ResourceNode previousNode = assignedFoodNode;
@@ -152,8 +189,35 @@ namespace MKFinal.Entities
             previousNode?.ReleaseCaravanReservation(id);
         }
 
+        public void ReleaseResourceNodeClaim()
+        {
+            ResourceNode previousNode = assignedResourceNode;
+            assignedResourceNode = null;
+
+            if (ReferenceEquals(currentResource, previousNode))
+                currentResource = null;
+
+            previousNode?.ReleaseCaravanReservation(id);
+        }
+
         public void Tick()
         {
+            if (assignedFoodNode != null && assignedFoodNode.IsDepleted)
+            {
+                ReleaseFoodNodeClaim();
+                fsm.Transition(Flags.OnTargetDepleted);
+            }
+
+            if (assignedResourceNode != null && assignedResourceNode.IsDepleted)
+            {
+                ReleaseResourceNodeClaim();
+                awaitingResourceNode = true;
+                fsm.Transition(Flags.OnTargetDepleted);
+            }
+
+            if (awaitingResourceNode)
+                townCenter.TryAssignResourceNode(this);
+
             fsm.Tick();
         }
     }

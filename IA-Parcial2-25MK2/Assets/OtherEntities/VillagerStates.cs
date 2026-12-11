@@ -332,7 +332,7 @@ namespace MKFinal.Entities.States
             BehaviourActions behaviourActions = new BehaviourActions();
             behaviourActions.AddMainThreadableBehaviour(0, () =>
             {
-
+                resource?.NotifyWorkerStarted(villagerId);
             });
             behaviourActions.SetTransitionBehaviour(() => { });
             return behaviourActions;
@@ -378,8 +378,9 @@ namespace MKFinal.Entities.States
                     if (foodDue)
                     {
                         int foodFromStockpile = resource.WithdrawFood(1);
-                        if (foodFromStockpile == 0 && !inventory.TryConsumeFood(1))
+                        if (foodFromStockpile == 0 && !inventory.TryConsumeFood(1)) {
                             break;
+                        }
                     }
 
                     int taken = resource.Extract(1);
