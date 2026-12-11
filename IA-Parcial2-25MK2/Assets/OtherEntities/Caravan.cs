@@ -3,6 +3,7 @@ using MKFinal.Entities.States;
 using MKFinal.Utils;
 using MKFinal.Navigation.Graph;
 using MKFinal.World;
+using MKFinal.Navigation;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -45,7 +46,8 @@ namespace MKFinal.Entities
                 {
                     graph.GetNodeAt(this.position),
                     targetPosition,
-                    graph
+                    graph,
+                    PathfinderMovementType.Caravan
                 });
 
             fsm.AddState<CaravanDeposit>(
@@ -63,7 +65,8 @@ namespace MKFinal.Entities
                 {
                     graph.GetNodeAt(this.position),
                     townCenter?.Location,
-                    graph
+                    graph,
+                    PathfinderMovementType.Caravan
                 });
             fsm.AddState<CaravanExtract>(
                 State.Extracting,
@@ -87,7 +90,8 @@ namespace MKFinal.Entities
                 {
                     graph.GetNodeAt(this.position),
                     townCenter?.Location,
-                    graph
+                    graph,
+                    PathfinderMovementType.Caravan
                 });
             fsm.AddState<VillagerSheltered>(State.Sheltered);
 

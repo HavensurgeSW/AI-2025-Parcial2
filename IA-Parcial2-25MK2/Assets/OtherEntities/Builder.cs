@@ -29,7 +29,8 @@ namespace MKFinal.Entities
                 {
                     graph.GetNodeAt(this.position),
                     targetPosition,
-                    graph
+                    graph,
+                    PathfinderMovementType.Builder
                 });
 
             fsm.AddState<BuilderBuilding>(
@@ -57,7 +58,8 @@ namespace MKFinal.Entities
                 {
                     graph.GetNodeAt(this.position),
                     townCenter?.Location,
-                    graph
+                    graph,
+                    PathfinderMovementType.Builder
                 });
 
             fsm.AddState<VillagerSheltered>(State.Sheltered);

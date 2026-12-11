@@ -69,7 +69,13 @@ namespace MKFinal.Entities.States
             destinationNode = parameters[1] as MapNode;
             graph = parameters[2] as Graph<MapNode>;
 
-            pathfinder = new Pathfinder<MapNode>(graph?.nodes, 0, 0, (int)graph.GetGraphDimensions().X, (int)graph.GetGraphDimensions().Y);
+            pathfinder = new Pathfinder<MapNode>(
+                graph?.nodes,
+                0,
+                0,
+                (int)graph.GetGraphDimensions().X,
+                (int)graph.GetGraphDimensions().Y,
+                PathfinderMovementType.Builder);
 
             path = null;
             currentIndex = 0;

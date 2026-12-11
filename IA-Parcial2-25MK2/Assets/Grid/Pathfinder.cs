@@ -12,13 +12,16 @@ namespace MKFinal.Navigation
 
         private int gridMinX, gridMinY, gridWidth, gridHeight;
 
-        public Pathfinder(List<NodeType> nodes, int minX, int minY, int width, int height)
+        private readonly PathfinderMovementType movementType;
+
+        public Pathfinder(List<NodeType> nodes, int minX, int minY, int width, int height, PathfinderMovementType movementType = PathfinderMovementType.Villager)
         {
             graphNodes = nodes;
             gridMinX = minX;
             gridMinY = minY;
             gridWidth = width;
             gridHeight = height;
+            this.movementType = movementType;
         }
 
         protected int Distance(NodeType A, NodeType B)
@@ -36,7 +39,7 @@ namespace MKFinal.Navigation
                     float dx = Mathf.Min(dxRaw, gridWidth - dxRaw);
                     float dy = Mathf.Min(dyRaw, gridHeight - dyRaw);
 
-                    return Mathf.RoundToInt(dx + dy);
+                    return Mathf.RoundToInt((dx + dy) * 100f);
                 }                
                 return Mathf.RoundToInt(Mathf.Abs(ca.X - cb.X) + Mathf.Abs(ca.Y - cb.Y));
             }
@@ -84,22 +87,22 @@ namespace MKFinal.Navigation
 
         protected int MoveToNeighborCost(NodeType A, NodeType B)
         {
-            if (A is INode<Vector2> a && B is INode<Vector2> b)
+            if (B is MapNode mapNode)
             {
-                Vector2 coordA = a.GetCoordinate();
-                Vector2 coordB = b.GetCoordinate();
-
-                if (gridWidth > 0 && gridHeight > 0)
+                if (movementType == PathfinderMovementType.Caravan)
                 {
-                    float deltaxRaw = Mathf.Abs(coordA.X - coordB.X);
-                    float deltayRaw = Mathf.Abs(coordA.Y - coordB.Y);
-                    float dx = Mathf.Min(deltaxRaw, gridWidth - deltaxRaw);
-                    float dy = Mathf.Min(deltayRaw, gridHeight - deltayRaw);
+                    if (mapNode.IsMountain())
+                        return 150;
 
-                    if (dx + dy == 1) return 1;
+                    if (mapNode.IsDesert())
+                        return 115;
                 }
+
+                if (movementType == PathfinderMovementType.Builder && mapNode.IsMountain())
+                    return 130;
             }
-            return 1;
+
+            return 100;
         }
 
         protected bool NodesEquals(NodeType A, NodeType B)

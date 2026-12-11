@@ -3,6 +3,7 @@ using MKFinal.Entities.States;
 using MKFinal.Utils;
 using System.Numerics;
 using MKFinal.Navigation.Graph;
+using MKFinal.Navigation;
 using MKFinal.World;
 using System;
 
@@ -27,7 +28,8 @@ namespace MKFinal.Entities
                 onEnterParameters: () => new object[] {
                     graph.GetNodeAt(this.position), // start node
                     this.targetPosition,            // destination MapNode (set via SetTargetPosition)
-                    graph                           // graph
+                    graph,
+                    PathfinderMovementType.Villager
                 });
 
             fsm.AddState<VillagerMoveToTown>(State.MoveToTown,
@@ -38,7 +40,8 @@ namespace MKFinal.Entities
                 onEnterParameters: () => new object[] {
                     graph.GetNodeAt(this.position), // start node
                     this.townCenter.Location,       // destination MapNode
-                    graph                           // graph
+                    graph,                           // graph
+                    PathfinderMovementType.Villager
                 });
 
             fsm.AddState<VillagerExtract>(State.Extracting,
@@ -60,7 +63,9 @@ namespace MKFinal.Entities
                 onEnterParameters: () => new object[] {
                     graph.GetNodeAt(this.position), // start node
                     this.townCenter.Location,       // destination MapNode
-                    graph                           // graph
+                    graph,                           // graph
+                    PathfinderMovementType.Villager
+
                 });
             fsm.AddState<VillagerSheltered>(State.Sheltered);
 
