@@ -87,11 +87,11 @@ namespace IA_Library_MK2
         public List<Wonder> wonders = new List<Wonder>();
 
 
-        private Dictionary<VoronoiCoordinate, VoronoiCoordinate> foodVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
-        private Dictionary<VoronoiCoordinate, VoronoiCoordinate> goldVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
-        private Dictionary<VoronoiCoordinate, VoronoiCoordinate> woodVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
-        private Dictionary<VoronoiCoordinate, VoronoiCoordinate> depletedWoodVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
-        private Dictionary<VoronoiCoordinate, VoronoiCoordinate> refugeVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
+        public Dictionary<VoronoiCoordinate, VoronoiCoordinate> foodVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
+        public Dictionary<VoronoiCoordinate, VoronoiCoordinate> goldVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
+        public Dictionary<VoronoiCoordinate, VoronoiCoordinate> woodVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
+        public Dictionary<VoronoiCoordinate, VoronoiCoordinate> depletedWoodVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
+        public Dictionary<VoronoiCoordinate, VoronoiCoordinate> refugeVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
 
 
         public Simulation(Graph<MapNode> graph, int maxTurns, List<BrainModel> herbModels, List<BrainModel> carnModels = null,
@@ -1166,10 +1166,10 @@ namespace IA_Library_MK2
             System.Numerics.Vector2 dimensions = graph.GetGraphDimensions();
             VoronoiCoordinate mapSize = new VoronoiCoordinate((int)dimensions.X,(int)dimensions.Y);
 
-            foodVoronoi = Voronoi.ComputeNearestLookupByClipping(graph,GetResourceSites(ResourceKind.Food, false),mapSize,false);
-            goldVoronoi = Voronoi.ComputeNearestLookupByClipping(graph,GetResourceSites(ResourceKind.Gold, false),mapSize,false);
-            woodVoronoi = Voronoi.ComputeNearestLookupByClipping(graph,GetResourceSites(ResourceKind.Wood, false),mapSize,false);
-            depletedWoodVoronoi = Voronoi.ComputeNearestLookupByClipping(graph,GetResourceSites(ResourceKind.Wood, true),mapSize,false);
+            foodVoronoi = Voronoi.ComputeNearestLookupBruteForce(graph,GetResourceSites(ResourceKind.Food, false),mapSize,true);
+            goldVoronoi = Voronoi.ComputeNearestLookupBruteForce(graph,GetResourceSites(ResourceKind.Gold, false),mapSize,true);
+            woodVoronoi = Voronoi.ComputeNearestLookupBruteForce(graph,GetResourceSites(ResourceKind.Wood, false),mapSize,true);
+            depletedWoodVoronoi = Voronoi.ComputeNearestLookupBruteForce(graph,GetResourceSites(ResourceKind.Wood, true),mapSize,true);
 
             List<VoronoiCoordinate> refugeSites = townCenters
                 .Where(townCenter => townCenter.Location != null)
@@ -1182,11 +1182,11 @@ namespace IA_Library_MK2
                 .Distinct()
                 .ToList();
 
-            refugeVoronoi = Voronoi.ComputeNearestLookupByClipping(
+            refugeVoronoi = Voronoi.ComputeNearestLookupBruteForce(
                 graph,
                 refugeSites,
                 mapSize,
-                false);
+                true);
         }
 
         private List<VoronoiCoordinate> GetResourceSites(ResourceKind kind, bool depleted)

@@ -7,6 +7,7 @@ using MKFinal.Entities;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
+using VoronoiCoordinate = MKFinal.Utils.Utils.Vector2Int;
 
 public class GameManager : MonoBehaviour
 {
@@ -40,6 +41,8 @@ public class GameManager : MonoBehaviour
     [SerializeField] private Material caravanMaterial;
     [SerializeField] private Material builderMaterial;
 
+
+    [SerializeField, Range(1, 5)] private int voronoiDiagramToShow = 1;
 
 
     [SerializeField] private TMPro.TextMeshProUGUI generationText;
@@ -118,6 +121,7 @@ public class GameManager : MonoBehaviour
             return;
 
         DrawEntities();
+        //DrawVoronoi(voronoiDiagramToShow);
     }
 
     private void DrawEntities()
@@ -274,27 +278,70 @@ public class GameManager : MonoBehaviour
         //simulation.LoadSimulationData();
     }
 
-    //private void OnDrawGizmos()
-    //{
-    //    if (gridSize.x <= 0 || gridSize.y <= 0 || cellSize <= 0f)
-    //        return;
+    private void DrawVoronoi(int diagram)
+    {
+        IReadOnlyDictionary<VoronoiCoordinate, VoronoiCoordinate> lookup;
 
-    //    Gizmos.color = Color.gray;
+        switch (diagram)
+        {
+            case 1:
+                lookup = simulation.foodVoronoi;
+                break;
+            case 2:
+                lookup = simulation.goldVoronoi;
+                break;
+            case 3:
+                lookup = simulation.woodVoronoi;
+                break;
+            case 4:
+                lookup = simulation.depletedWoodVoronoi;
+                break;
+            case 5:
+                lookup = simulation.refugeVoronoi;
+                break;
+            default:
+                return;
+        }
 
-    //    for (int x = 0; x < gridSize.x; x++)
-    //    {
-    //        for (int y = 0; y < gridSize.y; y++)
-    //        {
-    //            Vector3 center = new Vector3(
-    //                (x ) * cellSize,
-    //                (y ) * cellSize,
-    //                0f);
+        var regionMaterials = new List<Material>
+        {
+            plainsMaterial,
+            lakeMaterial,
+            mountainMaterial,
+            desertMaterial,
+            forestMaterial,
+            depletedForestMaterial,
+            goldMineMaterial,
+            townCenterMaterial,
+            villagerMaterial,
+            caravanMaterial,
+            builderMaterial,
+            herbMaterial,
+            happyHerbMaterial,
+            carcassMaterial,
+            carnMaterial
+        };
 
-    //            Gizmos.DrawWireCube(center, new Vector3(cellSize, cellSize, 0f));
-    //        }
-    //    }
-    //}
-}
+        regionMaterials.RemoveAll(material => material == null);
+        if (regionMaterials.Count == 0)
+            return;
+
+        var siteMaterials = new Dictionary<VoronoiCoordinate, Material>();
+
+        foreach (KeyValuePair<VoronoiCoordinate, VoronoiCoordinate> cell in lookup)
+        {
+            if (!siteMaterials.TryGetValue(cell.Value, out Material material))
+            {
+                material = regionMaterials[siteMaterials.Count % regionMaterials.Count];
+                siteMaterials.Add(cell.Value, material);
+            }
+
+            DrawSquare(
+                GridToWorld(cell.Key.x, cell.Key.y),
+                material,
+                cellSize);
+        }
+    }
 
 
 

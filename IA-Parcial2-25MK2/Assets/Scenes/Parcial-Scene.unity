@@ -1224,10 +1224,12 @@ MonoBehaviour:
   desertMaterial: {fileID: 2100000, guid: 19d48f1e5c5564240a3e654557d27340, type: 2}
   forestMaterial: {fileID: 2100000, guid: b3606a5ccb43b8e48b6f2c60097782f5, type: 2}
   depletedForestMaterial: {fileID: 2100000, guid: 38585b62e7d988f45ae3591cfb6ce5dc, type: 2}
+  goldMineMaterial: {fileID: 2100000, guid: b0600b276afd3504489ed4d100992a4d, type: 2}
   townCenterMaterial: {fileID: 2100000, guid: b50302851ba11964abeefce68de646af, type: 2}
   villagerMaterial: {fileID: 2100000, guid: b48b6433770642b4db978d43a9e32d34, type: 2}
   caravanMaterial: {fileID: 2100000, guid: 5cf93fb6ae3aa00438b440b7a20cc27b, type: 2}
   builderMaterial: {fileID: 2100000, guid: 3829cb8c5f2d99f4080c1ad6e5d62a2a, type: 2}
+  voronoiDiagramToShow: 1
   generationText: {fileID: 368828463}
   turnText: {fileID: 1945036987}
   herbBias: 0.5
