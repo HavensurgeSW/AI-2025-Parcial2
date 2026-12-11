@@ -193,7 +193,7 @@ public class GameManager : MonoBehaviour
                 Vector3 unitPosition = GridToWorld(unit.position.X, unit.position.Y);
                 unitPosition.z -= 1f;
 
-                DrawSquare(unitPosition, unitMaterial, cellSize * 0.8f);                
+                DrawSquare(unitPosition, unitMaterial, cellSize * 0.8f);
             }
         }
 
@@ -342,6 +342,7 @@ public class GameManager : MonoBehaviour
                 cellSize);
         }
     }
+}
 
 
 

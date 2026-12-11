@@ -471,7 +471,6 @@ namespace IA_Library_MK2
             }
 
             survivingHerbs = regenIndices.Count;
-            //UnityEngine.Debug.Log("Herb regen (eat or survive): " + survivingHerbs);
 
             averageHerbFitness = herbivores.Count < 1 ? 0f : totalFitness / herbivores.Count;
 
@@ -1142,7 +1141,58 @@ namespace IA_Library_MK2
                     node => new Caravan(node.GetCoordinate(), 4, graph, ResourceKind.Food),
                     node => new Builder(node.GetCoordinate(), 6, graph)
                     );
+
+                foreach (BaseEntity unit in town.Units)
+                {
+                    if (unit is Villager villager)
+                    {
+                        System.Random random = new System.Random();
+                        ResourceKind[] kinds = (ResourceKind[])System.Enum.GetValues(typeof(ResourceKind));
+                        ResourceKind kind = kinds[random.Next(kinds.Length)];
+                        AssignVillagerToResource(villager, kind);
+                        UnityEngine.Debug.Log($"Assigned villager at {villager.position} to resource kind {kind}");
+
+                    }
+                }
             }
+            
+        }
+        private bool AssignVillagerToResource(Villager villager, ResourceKind kind)
+        {
+            Dictionary<VoronoiCoordinate, VoronoiCoordinate> diagram = kind switch
+            {
+                ResourceKind.Food => foodVoronoi,
+                ResourceKind.Gold => goldVoronoi,
+                ResourceKind.Wood => woodVoronoi,
+                _ => null
+            };
+
+            if (diagram == null)
+                return false;
+
+            VoronoiCoordinate villagerCoordinate = new VoronoiCoordinate(
+                (int)villager.position.X,
+                (int)villager.position.Y);
+
+            var attemptedResources = new HashSet<ResourceNode>();
+
+            if (diagram.TryGetValue(villagerCoordinate, out VoronoiCoordinate siteCoordinate))
+            {
+                MapNode site = graph.GetNodeAt(
+                    new System.Numerics.Vector2(siteCoordinate.x, siteCoordinate.y));
+
+                ResourceNode resource = site?.ResourceNode;
+                if (resource != null &&
+                    resource.Kind == kind &&
+                    !resource.IsDepleted)
+                {
+                    attemptedResources.Add(resource);
+
+                    if (villager.TryAssignResource(resource))
+                        return true;
+                }
+            }
+            return false;
         }
 
         private void TickTownUnits(float deltaTime)

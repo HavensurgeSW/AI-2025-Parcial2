@@ -3,6 +3,7 @@ using MKFinal.Entities.States;
 using MKFinal.Utils;
 using System.Numerics;
 using MKFinal.Navigation.Graph;
+using MKFinal.World;
 using System;
 
 namespace MKFinal.Entities
@@ -109,6 +110,17 @@ namespace MKFinal.Entities
         public void TriggerFlag(Flags flag)
         {
             fsm.Transition(flag);
+        }
+
+        public bool TryAssignResource(ResourceNode resource)
+        {
+            MapNode startNode = graph.GetNodeAt(position);
+            if (!TryReserveReachableWorkSpot(resource, startNode, out MapNode workSpot))
+                return false;
+
+            currentResource = resource;
+            SetTargetPosition(workSpot);
+            return true;
         }
     }
 }

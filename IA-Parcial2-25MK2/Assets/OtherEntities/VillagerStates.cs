@@ -332,12 +332,7 @@ namespace MKFinal.Entities.States
             BehaviourActions behaviourActions = new BehaviourActions();
             behaviourActions.AddMainThreadableBehaviour(0, () =>
             {
-                if (resource != null)
-                {
-                    resource.TryReserveSpot(villagerId, resource.AvailableNeighbors.FirstOrDefault());
-                    //resource.TryReserve(villagerId);
-                    Console.WriteLine($"[FSM] Enter Extract. Resource: {resource.Kind}, Amount: {resource.Amount}");
-                }
+
             });
             behaviourActions.SetTransitionBehaviour(() => { });
             return behaviourActions;
@@ -362,6 +357,7 @@ namespace MKFinal.Entities.States
                 }
                 else if (resource.IsDepleted)
                 {
+                    resource.ReleaseReservation(villagerId);
                     OnFlag?.Invoke(BaseEntity.Flags.OnTargetDepleted);
                     return;
                 }
@@ -434,8 +430,7 @@ namespace MKFinal.Entities.States
             BehaviourActions behaviourActions = new BehaviourActions();
             behaviourActions.AddMainThreadableBehaviour(0, () =>
             {
-                if (resource != null)
-                    resource.ReleaseReservation(villagerId);
+
             });
             behaviourActions.SetTransitionBehaviour(() => { });
             return behaviourActions;
