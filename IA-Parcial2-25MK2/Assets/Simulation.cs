@@ -7,9 +7,12 @@ using IA_Library_MK2.ECS;
 using IA_Library_MK2.Entities;
 using IA_Library_MK2.NN;
 using MKUtil;
+using MKFinal.Navigation;
 using MKFinal.Navigation.Graph;
+using MKFinal.Utils;
 using MKFinal.World;
 using MKFinal.Entities;
+using VoronoiCoordinate = MKFinal.Utils.Utils.Vector2Int;
 
 namespace IA_Library_MK2
 {
@@ -81,17 +84,23 @@ namespace IA_Library_MK2
         private System.Random random = new System.Random();
 
         public List<TownCenter> townCenters = new List<TownCenter>();
+        public List<Wonder> wonders = new List<Wonder>();
+
+
+        private Dictionary<VoronoiCoordinate, VoronoiCoordinate> foodVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
+        private Dictionary<VoronoiCoordinate, VoronoiCoordinate> goldVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
+        private Dictionary<VoronoiCoordinate, VoronoiCoordinate> woodVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
+        private Dictionary<VoronoiCoordinate, VoronoiCoordinate> depletedWoodVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
+        private Dictionary<VoronoiCoordinate, VoronoiCoordinate> refugeVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
 
 
         public Simulation(Graph<MapNode> graph, int maxTurns, List<BrainModel> herbModels, List<BrainModel> carnModels = null,
-    List<BrainModel> scavModels = null)
+              List<BrainModel> scavModels = null)
         {
-            this.graph = graph ?? throw new ArgumentNullException(nameof(graph));
+            this.graph = graph;
             maxTurnsPerGen = maxTurns;
             this.herbModel = herbModels;
             this.carnModel = carnModels;
-
-            CreateNaturalResources();
 
             herbivoreMovementFreezeUntilGen = currentGeneration + Math.Max(0, herbivoreFreezeGenerations) - 1;
 
@@ -144,13 +153,15 @@ namespace IA_Library_MK2
                 epochData.Add(carnMoveBrainData);
                 epochData.Add(carnEatBrainData);
 
-            }
-            
+            }            
 
             ECSManager.Init();
+            CreateNaturalResources();
             CreateEntities();
             CreateECSEntities();
             CreateTownCenters();
+            ComputeVoronoi();
+            CreateStartingVillagers();
         }
         public void UpdateSimulation(float deltaTime)
         {
@@ -1120,17 +1131,19 @@ namespace IA_Library_MK2
             townCenters.Add(town1);
             townCenters.Add(town2);
             townCenters.Add(town3);
+        }
 
+        private void CreateStartingVillagers()
+        {
             foreach (TownCenter town in townCenters)
             {
                 town.CreateStartingPopulation(
-                    node=>new Villager(node.GetCoordinate(), 8, graph),
-                    node=>new Caravan(node.GetCoordinate(), 4, graph, ResourceKind.Food),
-                    node=>new Builder(node.GetCoordinate(), 6, graph)
-                    );                
+                    node => new Villager(node.GetCoordinate(), 8, graph),
+                    node => new Caravan(node.GetCoordinate(), 4, graph, ResourceKind.Food),
+                    node => new Builder(node.GetCoordinate(), 6, graph)
+                    );
             }
         }
-
 
         private void TickTownUnits(float deltaTime)
         {
@@ -1146,6 +1159,51 @@ namespace IA_Library_MK2
                         caravan.Tick();
                 }
             }
+        }
+
+        private void ComputeVoronoi()
+        {
+            System.Numerics.Vector2 dimensions = graph.GetGraphDimensions();
+            VoronoiCoordinate mapSize = new VoronoiCoordinate((int)dimensions.X,(int)dimensions.Y);
+
+            foodVoronoi = Voronoi.ComputeNearestLookupByClipping(graph,GetResourceSites(ResourceKind.Food, false),mapSize,false);
+            goldVoronoi = Voronoi.ComputeNearestLookupByClipping(graph,GetResourceSites(ResourceKind.Gold, false),mapSize,false);
+            woodVoronoi = Voronoi.ComputeNearestLookupByClipping(graph,GetResourceSites(ResourceKind.Wood, false),mapSize,false);
+            depletedWoodVoronoi = Voronoi.ComputeNearestLookupByClipping(graph,GetResourceSites(ResourceKind.Wood, true),mapSize,false);
+
+            List<VoronoiCoordinate> refugeSites = townCenters
+                .Where(townCenter => townCenter.Location != null)
+                .Select(townCenter => ToVoronoiCoordinate(townCenter.Location))
+                .Concat(
+                    wonders
+                        .Where(wonder => wonder != null && wonder.IsComplete)
+                        .SelectMany(wonder => wonder.Footprint)
+                        .Select(ToVoronoiCoordinate))
+                .Distinct()
+                .ToList();
+
+            refugeVoronoi = Voronoi.ComputeNearestLookupByClipping(
+                graph,
+                refugeSites,
+                mapSize,
+                false);
+        }
+
+        private List<VoronoiCoordinate> GetResourceSites(ResourceKind kind, bool depleted)
+        {
+            return graph.nodes
+                .Where(node =>
+                    node.ResourceNode != null &&
+                    node.ResourceNode.Kind == kind &&
+                    node.ResourceNode.IsDepleted == depleted)
+                .Select(ToVoronoiCoordinate)
+                .ToList();
+        }
+
+        private static VoronoiCoordinate ToVoronoiCoordinate(MapNode node)
+        {
+            System.Numerics.Vector2 coordinate = node.GetCoordinate();
+            return new VoronoiCoordinate((int)coordinate.X, (int)coordinate.Y);
         }
     }
 }

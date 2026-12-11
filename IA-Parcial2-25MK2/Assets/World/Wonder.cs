@@ -34,6 +34,8 @@ namespace MKFinal.World
 
         public bool IsComplete => ProgressPercentage >= 100;
 
+        public IReadOnlyList<MapNode> Footprint => footprint;
+
         public Wonder(IEnumerable<MapNode> footprint)
         {
             if (footprint == null)
