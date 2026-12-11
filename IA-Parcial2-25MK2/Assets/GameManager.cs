@@ -40,6 +40,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] private Material villagerMaterial;
     [SerializeField] private Material caravanMaterial;
     [SerializeField] private Material builderMaterial;
+    [SerializeField] private Material wonderMaterial;
 
 
     [SerializeField, Range(1, 5)] private int voronoiDiagramToShow = 1;
@@ -166,6 +167,18 @@ public class GameManager : MonoBehaviour
                     resourcePosition,
                     resourceMaterial,
                     cellSize * 0.75f);
+            }
+        }
+
+        foreach (Wonder wonder in simulation.wonders)
+        {
+            foreach (MapNode footprintNode in wonder.Footprint)
+            {
+                System.Numerics.Vector2 coordinate = footprintNode.GetCoordinate();
+                Vector3 position = GridToWorld(coordinate.X, coordinate.Y);
+                position.z -= 1.0f;
+
+                DrawSquare(position, wonderMaterial, cellSize);
             }
         }
 

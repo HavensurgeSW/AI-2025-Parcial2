@@ -163,6 +163,7 @@ namespace IA_Library_MK2
             SubscribeToResourceDepletion();
             ComputeVoronoi();
             CreateStartingVillagers();
+            PlaceWondersForBuilders();
         }
         public void UpdateSimulation(float deltaTime)
         {
@@ -1318,6 +1319,96 @@ namespace IA_Library_MK2
                         mapSize,
                         true);
                     break;
+            }
+        }
+
+        private void PlaceWondersForBuilders()
+        {
+            var occupiedWonderNodes = new HashSet<MapNode>(
+                wonders.SelectMany(wonder => wonder.Footprint));
+            var claimedWorkSpots = new HashSet<MapNode>();
+
+            foreach (TownCenter townCenter in townCenters)
+            {
+                Builder builder = null;
+
+                foreach (BaseEntity unit in townCenter.Units)
+                {
+                    if (unit is Builder townBuilder)
+                    {
+                        builder = townBuilder;
+                        break;
+                    }
+                }
+
+                if (builder == null)
+                    continue;
+
+                MapNode wonderSite = null;
+                MapNode workSpot = null;
+                double nearestDistanceSquared = double.MaxValue;
+                System.Numerics.Vector2 townCoordinate = townCenter.Location.GetCoordinate();
+
+                foreach (MapNode candidate in graph.nodes)
+                {
+                    if (!candidate.IsPlains() ||
+                        candidate.ResourceNode != null ||
+                        occupiedWonderNodes.Contains(candidate))
+                    {
+                        continue;
+                    }
+
+                    System.Numerics.Vector2 coordinate = candidate.GetCoordinate();
+                    double deltaX = coordinate.X - townCoordinate.X;
+                    double deltaY = coordinate.Y - townCoordinate.Y;
+                    double distanceSquared = deltaX * deltaX + deltaY * deltaY;
+
+                    if (distanceSquared < 100.0 ||
+                        distanceSquared >= nearestDistanceSquared)
+                    {
+                        continue;
+                    }
+
+                    MapNode adjacentWorkSpot = null;
+
+                    foreach (MapNode possibleWorkSpot in graph.nodes)
+                    {
+                        if (possibleWorkSpot.IsBlocked() ||
+                            occupiedWonderNodes.Contains(possibleWorkSpot) ||
+                            claimedWorkSpots.Contains(possibleWorkSpot))
+                        {
+                            continue;
+                        }
+
+                        System.Numerics.Vector2 workCoordinate =
+                            possibleWorkSpot.GetCoordinate();
+
+                        if (Math.Abs(workCoordinate.X - coordinate.X) +
+                            Math.Abs(workCoordinate.Y - coordinate.Y) == 1.0f)
+                        {
+                            adjacentWorkSpot = possibleWorkSpot;
+                            break;
+                        }
+                    }
+
+                    if (adjacentWorkSpot == null)
+                        continue;
+
+                    wonderSite = candidate;
+                    workSpot = adjacentWorkSpot;
+                    nearestDistanceSquared = distanceSquared;
+                }
+
+                if (wonderSite == null)
+                    continue;
+
+                var wonder = new Wonder(new[] { wonderSite });
+                if (!builder.AssignWonder(wonder, workSpot))
+                    continue;
+
+                wonders.Add(wonder);
+                occupiedWonderNodes.Add(wonderSite);
+                claimedWorkSpots.Add(workSpot);
             }
         }
     }
