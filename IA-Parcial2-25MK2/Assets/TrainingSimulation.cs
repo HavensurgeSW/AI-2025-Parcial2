@@ -1,0 +1,177 @@
+using System.Collections.Generic;
+using IA_Library_MK2;
+using IA_Library_MK2.Entities;
+using IA_Library_MK2.NN;
+using MKFinal.Navigation.Graph;
+using MKFinal.World;
+using UnityEngine;
+
+public class TrainingSimulation : MonoBehaviour
+{
+    [SerializeField, Min(1)] private int maxTurnsPerGeneration = 50;
+    [SerializeField, Min(1)] private int herbivorePopulation = 10;
+    [SerializeField, Min(1)] private int lionPopulation = 1;
+    [SerializeField, Min(1)] private int simulationStepsPerFrame = 1;
+    [SerializeField, Min(1)] private int logEveryGenerations = 10;
+
+    [SerializeField] private Mesh cube;
+    [SerializeField] private Mesh capsule;
+
+    [SerializeField] private Material plainsMaterial;
+    [SerializeField] private Material lakeMaterial;
+    [SerializeField] private Material mountainMaterial;
+    [SerializeField] private Material desertMaterial;
+    [SerializeField] private Material forestMaterial;
+    [SerializeField] private Material depletedForestMaterial;
+    [SerializeField] private Material goldMineMaterial;
+
+    [SerializeField] private Material herbMaterial;
+    [SerializeField] private Material happyHerbMaterial;
+    [SerializeField] private Material carcassMaterial;
+    [SerializeField] private Material carnMaterial;
+
+    [SerializeField, Min(0.01f)] private float cellSize = 1f;
+
+    private Simulation simulation;
+    private Graph<MapNode> graph;
+    private bool isRunning = true;
+    private int lastLoggedGeneration;
+
+    private void Awake()
+    {
+        Application.runInBackground = true;
+
+        graph = Graph<MapNode>.BuildProposedMap();
+
+        float herbBias = 0f;
+        float herbP = 1f;
+        float carnBias = 0f;
+        float carnP = 1f;
+
+        BrainModel herbStateBrain =
+            new BrainModel(7, new int[] { }, 3, herbBias, 0.5f);
+        BrainModel herbMoveBrain =
+            new BrainModel(4, new int[] { 3, 3 }, 5, herbBias, herbP);
+        BrainModel herbEscapeBrain =
+            new BrainModel(4, new int[] { 3, 3 }, 5, herbBias, herbP);
+        BrainModel herbEatBrain =
+            new BrainModel(5, new int[] { 5, 5 }, 5, herbBias, herbP);
+
+        BrainModel carnStateBrain =
+            new BrainModel(5, new int[] { }, 2, carnBias, carnP);
+        BrainModel carnMoveBrain =
+            new BrainModel(4, new int[] { 3, 3 }, 5, carnBias, carnP);
+        BrainModel carnEatBrain =
+            new BrainModel(5, new int[] { 2 }, 2, carnBias, carnP);
+
+        List<BrainModel> herbModels = new List<BrainModel>
+        {
+            herbStateBrain,
+            herbMoveBrain,
+            herbEscapeBrain,
+            herbEatBrain
+        };
+
+        List<BrainModel> carnModels = new List<BrainModel>
+        {
+            carnStateBrain,
+            carnMoveBrain,
+            carnEatBrain
+        };
+
+        simulation = new Simulation(
+            graph,
+            maxTurnsPerGeneration,
+            herbModels,
+            carnModels,
+            trainingOnly: true,
+            herbivoreCount: herbivorePopulation,
+            carnivoreCount: lionPopulation);
+
+        lastLoggedGeneration = simulation.currentGeneration;
+    }
+
+    private void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.Space))
+            isRunning = !isRunning;
+
+        if (!isRunning || simulation == null)
+            return;
+
+        for (int step = 0; step < simulationStepsPerFrame; step++)
+            simulation.UpdateSimulation(Time.fixedDeltaTime);
+
+        if (simulation.currentGeneration != lastLoggedGeneration &&
+            simulation.currentGeneration % logEveryGenerations == 0)
+        {
+            Debug.Log(
+                $"Training generation {simulation.currentGeneration}. " +
+                $"Herbivore fitness: {simulation.averageHerbFitness:F2}; " +
+                $"lion fitness: {simulation.averageCarnFitness:F2}");
+
+            lastLoggedGeneration = simulation.currentGeneration;
+        }
+    }
+
+    private void OnRenderObject()
+    {
+        if (simulation == null || graph == null)
+            return;
+
+        DrawEntities();
+    }
+
+    private void DrawEntities()
+    {
+       
+        foreach (Herbivore agent in simulation.herbivores)
+        {
+            Vector3 position = GridToWorld(agent.position.x, agent.position.y);
+
+            if (agent.canBeEatenByScav)
+                DrawSquare(position, carcassMaterial, cellSize);
+            else if (agent.hasEaten)
+                DrawSquare(position, happyHerbMaterial, cellSize);
+            else
+                DrawSquare(position, herbMaterial, cellSize);
+        }
+
+        foreach (Carnivore agent in simulation.carnivores)
+        {
+            DrawCapsule(
+                GridToWorld(agent.position.x, agent.position.y),
+                carnMaterial,
+                new Vector3(cellSize, cellSize * 0.5f, cellSize));
+        }
+    }
+
+    private Vector3 GridToWorld(float x, float y)
+    {
+        return new Vector3(x * cellSize, y * cellSize, 0f);
+    }
+
+    private void DrawSquare(Vector3 position, Material material, float squareSize)
+    {
+        if (material == null || cube == null)
+            return;
+
+        material.SetPass(0);
+        Matrix4x4 matrix = Matrix4x4.TRS(
+            position,
+            Quaternion.identity,
+            new Vector3(squareSize, squareSize, squareSize));
+
+        Graphics.DrawMeshNow(cube, matrix);
+    }
+
+    private void DrawCapsule(Vector3 position, Material material, Vector3 scale)
+    {
+        if (material == null || capsule == null)
+            return;
+
+        material.SetPass(0);
+        Matrix4x4 matrix = Matrix4x4.TRS(position, Quaternion.identity, scale);
+        Graphics.DrawMeshNow(capsule, matrix);
+    }
+}

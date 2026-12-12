@@ -331,7 +331,6 @@ namespace IA_Library_MK2.Entities
             {
             });
             return behaviourActions;
-            return default;
         }
     }
     public class HerbDead : State

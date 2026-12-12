@@ -27,8 +27,9 @@ namespace IA_Library_MK2
         private int maxWoodNodes = 40;
 
         GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
-        int maxHerbivores = 40;
-        int maxCarnCount = 15;
+        private bool trainingOnly;
+        private int maxHerbivores = 40;
+        private int maxCarnCount = 15;
         int maxPlants;
 
 
@@ -94,15 +95,26 @@ namespace IA_Library_MK2
         public Dictionary<VoronoiCoordinate, VoronoiCoordinate> refugeVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
 
 
-        public Simulation(Graph<MapNode> graph, int maxTurns, List<BrainModel> herbModels, List<BrainModel> carnModels = null,
-              List<BrainModel> scavModels = null)
+        public Simulation(
+            Graph<MapNode> graph,
+            int maxTurns,
+            List<BrainModel> herbModels,
+            List<BrainModel> carnModels = null,
+            List<BrainModel> scavModels = null,
+            bool trainingOnly = false,
+            int herbivoreCount = 40,
+            int carnivoreCount = 15)
         {
             this.graph = graph;
             maxTurnsPerGen = maxTurns;
             this.herbModel = herbModels;
             this.carnModel = carnModels;
+            this.trainingOnly = trainingOnly;
+            maxHerbivores = Math.Max(1, herbivoreCount);
+            maxCarnCount = Math.Max(1, carnivoreCount);
 
-            herbivoreMovementFreezeUntilGen = currentGeneration + Math.Max(0, herbivoreFreezeGenerations) - 1;
+            herbivoreMovementFreezeUntilGen =
+                currentGeneration + Math.Max(0, herbivoreFreezeGenerations) - 1;
 
             if (herbModel != null && herbModel.Count >= 4)
             {
@@ -114,11 +126,11 @@ namespace IA_Library_MK2
                 {
                     brainStructure = herbModel[1].CreateBrain()
                 };
-                herbEatBrainData = new NeuralData
+                herbEscapeBrainData = new NeuralData
                 {
                     brainStructure = herbModel[2].CreateBrain()
                 };
-                herbEscapeBrainData = new NeuralData
+                herbEatBrainData = new NeuralData
                 {
                     brainStructure = herbModel[3].CreateBrain()
                 };
@@ -136,7 +148,8 @@ namespace IA_Library_MK2
                 epochData.Add(herbMoveBrainData);
             }
 
-            if (carnModel != null && carnModel.Count >= 3) { 
+            if (carnModel != null && carnModel.Count >= 3)
+            {
                 carnStateBrainData = new NeuralData
                 {
                     brainStructure = carnModel[0].CreateBrain()
@@ -149,37 +162,53 @@ namespace IA_Library_MK2
                 {
                     brainStructure = carnModel[2].CreateBrain()
                 };
+
                 epochData.Add(carnStateBrainData);
                 epochData.Add(carnMoveBrainData);
                 epochData.Add(carnEatBrainData);
-
-            }            
+            }
 
             ECSManager.Init();
             CreateNaturalResources();
             CreateEntities();
             CreateECSEntities();
-            CreateTownCenters();
-            SubscribeToResourceDepletion();
-            ComputeVoronoi();
-            CreateStartingVillagers();
-            PlaceWondersForBuilders();
+
+            if (!trainingOnly)
+            {
+                CreateTownCenters();
+                SubscribeToResourceDepletion();
+                ComputeVoronoi();
+                CreateStartingVillagers();
+                PlaceWondersForBuilders();
+            }
         }
         public void UpdateSimulation(float deltaTime)
         {
+            if (trainingOnly)
+            {
+                if (currentTurn < maxTurnsPerGen)
+                {
+                    SettingBrain(deltaTime);
+                    UpdateInputs();
+                    ECSManager.Tick(deltaTime);
+                    UpdateOutputs(deltaTime);
+                    currentTurn++;
+                }
+                else
+                {
+                    Epoch();
+                    NewGeneration();
+                }
+                return;
+            }
+
             if (currentTurn < maxTurnsPerGen)
             {
-                //SettingBrain(deltaTime);
-                //UpdateInputs();
-                //ECSManager.Tick(deltaTime);
-                //UpdateOutputs(deltaTime);
                 TickTownUnits(deltaTime);
                 currentTurn++;
             }
             else
             {
-                //Epoch();
-                //NewGeneration();
                 currentTurn = 0;
             }
         }
@@ -683,7 +712,6 @@ namespace IA_Library_MK2
             int worldWidth = Math.Max(1, (int)dimensions.X);
             int worldHeight = Math.Max(1, (int)dimensions.Y);
 
-            maxWoodNodes = maxHerbivores * 2;
             CreateNaturalResources();
 
             int bottomMaxY = Math.Max(0, (int)(worldHeight / 4f) - 1);
@@ -694,8 +722,8 @@ namespace IA_Library_MK2
                     graph,
                     herbModel[0].CreateBrain(),
                     herbModel[1].CreateBrain(),
-                    herbModel[3].CreateBrain(),
-                    herbModel[2].CreateBrain());
+                    herbModel[2].CreateBrain(),
+                    herbModel[3].CreateBrain());
 
                 MKUtil.Vector2 spawn = RandomizePositionBetween(
                     new MKUtil.Vector2(0, 0),
