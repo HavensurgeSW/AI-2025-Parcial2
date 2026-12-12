@@ -41,7 +41,9 @@ namespace MKFinal.World
                 if (resource != null && subscribedResources.Add(resource))
                     resource.WorkerStarted += HandleWorkerStarted;
             }
-            Food = 500;
+            Food = 301;
+            Wood = 30;
+            Gold = 30;
         }
 
         public bool TryDepositResources(int gold, int wood, int food)

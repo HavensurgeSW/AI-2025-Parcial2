@@ -158,6 +158,7 @@ recalculan el diagrama.
 
 Los constructores tienen en cuenta el costo adicional de transitar los tiles de
 montaña a la hora de calcular su diagrama.
+
 ● Si varios agentes del centro urbano se están moviendo cerca, evitan superponerse
 utilizando el algoritmo de Flocking, los parámetros de alignment, cohesión, separación y
 dirección de cada boid son calculados en un sistema de ECS.

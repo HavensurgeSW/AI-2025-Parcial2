@@ -48,7 +48,9 @@ public class GameManager : MonoBehaviour
 
     [SerializeField] private TMPro.TextMeshProUGUI generationText;
     [SerializeField] private TMPro.TextMeshProUGUI turnText;
-    [SerializeField] private TMPro.TextMeshProUGUI townCenterResourcesText;
+    [SerializeField] private TMPro.TextMeshProUGUI town1ResourcesText;
+    [SerializeField] private TMPro.TextMeshProUGUI town2ResourcesText;
+    [SerializeField] private TMPro.TextMeshProUGUI town3ResourcesText;
 
     private BrainModel herbStateBrain;
     private BrainModel herbMoveBrain;
@@ -293,22 +295,33 @@ public class GameManager : MonoBehaviour
 
     private void UpdateTownCenterResourcesText()
     {
-        if (townCenterResourcesText == null || simulation == null)
+        if (simulation == null)
             return;
 
-        string text = string.Empty;
+        UpdateTownCenterResourcesText(0, town1ResourcesText);
+        UpdateTownCenterResourcesText(1, town2ResourcesText);
+        UpdateTownCenterResourcesText(2, town3ResourcesText);
+    }
 
-        for (int i = 0; i < simulation.townCenters.Count; i++)
+    private void UpdateTownCenterResourcesText(
+        int townIndex,
+        TMPro.TextMeshProUGUI text)
+    {
+        if (text == null)
+            return;
+
+        if (townIndex >= simulation.townCenters.Count)
         {
-            TownCenter townCenter = simulation.townCenters[i];
-
-            if (i > 0)
-                text += "\n";
-
-            text += $"T{i + 1}: G: {townCenter.Gold} W: {townCenter.Wood} F: {townCenter.Food}";
+            text.text = $"T{townIndex + 1} Res:\nUnavailable";
+            return;
         }
 
-        townCenterResourcesText.text = text;
+        TownCenter townCenter = simulation.townCenters[townIndex];
+        text.text =
+            $"T{townIndex + 1} Res:\n" +
+            $"Gold: {townCenter.Gold}\n" +
+            $"Wood: {townCenter.Wood}\n" +
+            $"Food: {townCenter.Food}";
     }
 
     private void DrawVoronoi(int diagram)
@@ -374,6 +387,180 @@ public class GameManager : MonoBehaviour
                 material,
                 cellSize);
         }
+    }
+
+    public void SpawnTown1Villager() => SpawnVillagerForTown(0);
+    public void SpawnTown2Villager() => SpawnVillagerForTown(1);
+    public void SpawnTown3Villager() => SpawnVillagerForTown(2);
+
+    public void SpawnTown1Builder() => SpawnBuilderForTown(0);
+    public void SpawnTown2Builder() => SpawnBuilderForTown(1);
+    public void SpawnTown3Builder() => SpawnBuilderForTown(2);
+
+    public void SpawnTown1FoodCaravan() => SpawnCaravanForTown(0, ResourceKind.Food);
+    public void SpawnTown1GoldCaravan() => SpawnCaravanForTown(0, ResourceKind.Gold);
+    public void SpawnTown1WoodCaravan() => SpawnCaravanForTown(0, ResourceKind.Wood);
+
+    public void SpawnTown2FoodCaravan() => SpawnCaravanForTown(1, ResourceKind.Food);
+    public void SpawnTown2GoldCaravan() => SpawnCaravanForTown(1, ResourceKind.Gold);
+    public void SpawnTown2WoodCaravan() => SpawnCaravanForTown(1, ResourceKind.Wood);
+
+    public void SpawnTown3FoodCaravan() => SpawnCaravanForTown(2, ResourceKind.Food);
+    public void SpawnTown3GoldCaravan() => SpawnCaravanForTown(2, ResourceKind.Gold);
+    public void SpawnTown3WoodCaravan() => SpawnCaravanForTown(2, ResourceKind.Wood);
+
+    private TownCenter GetTownCenter(int townIndex)
+    {
+        if (simulation == null ||
+            townIndex < 0 ||
+            townIndex >= simulation.townCenters.Count)
+        {
+            return null;
+        }
+
+        return simulation.townCenters[townIndex];
+    }
+
+    private void SpawnVillagerForTown(int townIndex)
+    {
+        TownCenter townCenter = GetTownCenter(townIndex);
+
+        if (townCenter == null ||
+            !townCenter.TryCreateUnit(
+                TownUnitType.Villager,
+                node =>
+                {
+                    Villager villager = new Villager(node.GetCoordinate(), 8, graph);
+                    return TryAssignVillagerToResource(villager) ? villager : null;
+                },
+                out _))
+        {
+            Debug.LogWarning($"Could not spawn a villager for town {townIndex + 1}.");
+        }
+    }
+
+    private bool TryAssignVillagerToResource(Villager villager)
+    {
+        var candidates = new List<(ResourceNode Resource, double DistanceSquared)>();
+        var visitedResources = new HashSet<ResourceNode>();
+
+        foreach (MapNode node in graph.nodes)
+        {
+            ResourceNode resource = node.ResourceNode;
+
+            if (resource == null ||
+                resource.IsDepleted ||
+                !visitedResources.Add(resource))
+            {
+                continue;
+            }
+
+            System.Numerics.Vector2 coordinate = node.GetCoordinate();
+            double deltaX = coordinate.X - villager.position.X;
+            double deltaY = coordinate.Y - villager.position.Y;
+
+            candidates.Add((
+                resource,
+                deltaX * deltaX + deltaY * deltaY));
+        }
+
+        candidates.Sort(
+            (left, right) => left.DistanceSquared.CompareTo(right.DistanceSquared));
+
+        foreach (var candidate in candidates)
+        {
+            if (villager.TryAssignResource(candidate.Resource))
+                return true;
+        }
+
+        return false;
+    }
+
+    private void SpawnBuilderForTown(int townIndex)
+    {
+        TownCenter townCenter = GetTownCenter(townIndex);
+
+        if (townCenter == null ||
+            !townCenter.TryCreateUnit(
+                TownUnitType.Constructor,
+                node =>
+                {
+                    Builder builder = new Builder(node.GetCoordinate(), 6, graph);
+                    return TryAssignBuilderToWonder(builder) ? builder : null;
+                },
+                out _))
+        {
+            Debug.LogWarning(
+                $"Could not spawn a builder for town {townIndex + 1}. " +
+                "Check the town's resources and available Wonder work spots.");
+        }
+    }
+
+    private bool TryAssignBuilderToWonder(Builder builder)
+    {
+        foreach (Wonder wonder in simulation.wonders)
+        {
+            if (wonder == null || wonder.IsComplete)
+                continue;
+
+            foreach (MapNode workSpot in graph.nodes)
+            {
+                if (!workSpot.IsBlocked() &&
+                    builder.AssignWonder(wonder, workSpot))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private void SpawnCaravanForTown(int townIndex, ResourceKind cargoKind)
+    {
+        TownCenter townCenter = GetTownCenter(townIndex);
+
+        if (townCenter == null ||
+            !townCenter.TryCreateUnit(
+                TownUnitType.Caravan,
+                node =>
+                {
+                    Caravan caravan = new Caravan(node.GetCoordinate(), 4, graph, cargoKind);
+                    return TryAssignCaravanToResource(caravan) ? caravan : null;
+                },
+                out _))
+        {
+            Debug.LogWarning(
+                $"Could not spawn a {cargoKind} caravan for town {townIndex + 1}. " +
+                "Check the town's resources, spawn space, and available resource nodes.");
+        }
+    }
+
+    private bool TryAssignCaravanToResource(Caravan caravan)
+    {
+        foreach (MapNode node in graph.nodes)
+        {
+            ResourceNode resource = node.ResourceNode;
+
+            if (resource == null ||
+                resource.Kind != caravan.CargoKind ||
+                resource.IsDepleted)
+            {
+                continue;
+            }
+
+            bool claimed = caravan.CargoKind == ResourceKind.Food
+                ? caravan.TryClaimFoodNode(resource)
+                : caravan.TryClaimResourceNode(resource);
+
+            if (!claimed)
+                continue;
+
+            caravan.SetTargetPosition(node);
+            return true;
+        }
+
+        return false;
     }
 }
 

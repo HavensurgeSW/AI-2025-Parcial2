@@ -23,7 +23,7 @@ namespace MKFinal.Entities
             fsm.AddState<VillagerMoveToTarget>(State.MoveToTarget,
                 onTickParameters: () => new object[] {
                     new Action<Vector2>((v) => this.position = v), // move callback
-                    Time.deltaTime
+                    currentDeltaTime
                 },
                 onEnterParameters: () => new object[] {
                     graph.GetNodeAt(this.position), // start node
@@ -35,7 +35,7 @@ namespace MKFinal.Entities
             fsm.AddState<VillagerMoveToTown>(State.MoveToTown,
                 onTickParameters: () => new object[] {
                     new Action<Vector2>((v) => this.position = v), // move callback
-                    Time.deltaTime
+                    currentDeltaTime
                 },
                 onEnterParameters: () => new object[] {
                     graph.GetNodeAt(this.position), // start node
@@ -45,7 +45,7 @@ namespace MKFinal.Entities
                 });
 
             fsm.AddState<VillagerExtract>(State.Extracting,
-                onTickParameters: () => new object[] { this.inventory, 1.0f },
+                onTickParameters: () => new object[] { this.inventory, currentDeltaTime },
                 onEnterParameters: () => new object[] { this.currentResource, this.inventory, this.id });
 
             fsm.AddState<VillagerDepositing>(State.Depositing,
@@ -58,7 +58,7 @@ namespace MKFinal.Entities
             fsm.AddState<VillagerSeekingRefuge>(State.Fleeing,
                 onTickParameters: () => new object[] {
                     new Action<Vector2>((v) => this.position = v), // move callback
-                    Time.deltaTime
+                    currentDeltaTime
                 },
                 onEnterParameters: () => new object[] {
                     graph.GetNodeAt(this.position), // start node
@@ -81,23 +81,17 @@ namespace MKFinal.Entities
             fsm.SetTransition(State.Extracting, Flags.AlarmRaised, State.Fleeing);
             fsm.SetTransition(State.Depositing, Flags.AlarmRaised, State.Fleeing);
             fsm.SetTransition(State.MoveToTown, Flags.AlarmRaised, State.Fleeing);
-            fsm.SetTransition(
-                State.Fleeing,
-                Flags.OnTargetReach,
-                State.Sheltered,
-                () => townCenter?.TryShelter(this));
 
-            fsm.SetTransition(
-                State.Sheltered,
-                Flags.AlarmCleared,
-                State.MoveToTarget,
-                () => townCenter?.ReleaseFromShelter(this));
+            fsm.SetTransition(State.Fleeing, Flags.OnTargetReach, State.Sheltered, () => townCenter.TryShelter(this));
+            fsm.SetTransition(State.Sheltered, Flags.AlarmCleared,State.MoveToTarget, () => townCenter.ReleaseFromShelter(this));
 
             // No available work spot transitions
             fsm.SetTransition(State.Idle, Flags.OnNoAvailableWorkSpot, State.Idle);
             fsm.SetTransition(State.MoveToTarget, Flags.OnNoAvailableWorkSpot, State.Idle);
             fsm.SetTransition(State.Extracting, Flags.OnTargetDepleted, State.MoveToTown);
             fsm.SetTransition(State.Depositing, Flags.OnTargetDepleted, State.Idle);
+
+            inventory.AddFood(15); // Start with some food to prevent immediate starvation
         }
 
         public void Tick(float deltaTime)
