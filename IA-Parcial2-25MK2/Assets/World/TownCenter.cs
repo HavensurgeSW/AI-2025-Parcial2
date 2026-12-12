@@ -64,6 +64,13 @@ namespace MKFinal.World
             return true;
         }
 
+        public void RestoreResources(int gold, int wood, int food)
+        { 
+            Gold = gold;
+            Wood = wood;
+            Food = food;            
+        }
+
         public bool TryCreateUnit(TownUnitType unitType, Func<MapNode, BaseEntity> factory, out BaseEntity unit)
         {
             unit = null;

@@ -18,7 +18,7 @@ namespace IA_Library_MK2
 {
     public class Simulation
     {
-        public Graph<MapNode> graph;
+        public Graph<MapNode> graph;        
 
         private const int WoodAmountPerNode = 100;
         private const int FoodAmountPerLake = 100;
@@ -1139,9 +1139,11 @@ namespace IA_Library_MK2
         {
             ResourceKind[] resourceKinds =
             {
-                ResourceKind.Gold,
+                ResourceKind.Food,
+                ResourceKind.Food,
+                ResourceKind.Food,
                 ResourceKind.Wood,
-                ResourceKind.Food
+                ResourceKind.Gold
             };
             int resourceIndex = 0;
 

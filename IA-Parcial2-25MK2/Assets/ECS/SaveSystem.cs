@@ -40,6 +40,25 @@ namespace IA_Library_MK2.ECS
             public float[] P;
         }
 
+        [Serializable]
+        public class TownResourceSaveData
+        {
+            public int Gold;
+            public int Wood;
+            public int Food;
+
+            public TownResourceSaveData()
+            {
+            }
+
+            public TownResourceSaveData(int gold, int wood, int food)
+            {
+                Gold = gold;
+                Wood = wood;
+                Food = food;
+            }
+        }
+
         public static void SaveBrain(string filePath, BrainSaveData data, bool prettyPrint = true)
         {
             if (string.IsNullOrEmpty(filePath))
@@ -185,6 +204,39 @@ namespace IA_Library_MK2.ECS
             nd.brainStructure = ToNeuralNetwork(data);
 
             return nd;
+        }
+
+        public static void SaveTownResources(string filePath, TownResourceSaveData data)
+        {
+            if (string.IsNullOrEmpty(filePath))
+                throw new ArgumentException(nameof(filePath));
+            if (data == null)
+                throw new ArgumentNullException(nameof(data));
+            if (data.Gold < 0 || data.Wood < 0 || data.Food < 0)
+                throw new ArgumentOutOfRangeException(nameof(data), "Town resources cannot be negative.");
+
+            string directory = Path.GetDirectoryName(Path.GetFullPath(filePath));
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
+            string json = JsonConvert.SerializeObject(data, Formatting.Indented);
+            File.WriteAllText(filePath, json);
+        }
+
+        public static TownResourceSaveData LoadTownResources(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath))
+                throw new ArgumentException(nameof(filePath));
+            if (!File.Exists(filePath))
+                return null;
+
+            TownResourceSaveData data =
+                JsonConvert.DeserializeObject<TownResourceSaveData>(File.ReadAllText(filePath));
+
+            if (data == null || data.Gold < 0 || data.Wood < 0 || data.Food < 0)
+                throw new InvalidDataException("The town-resource save file is invalid.");
+
+            return data;
         }
     }
 }

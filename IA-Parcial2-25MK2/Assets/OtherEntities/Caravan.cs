@@ -29,8 +29,6 @@ namespace MKFinal.Entities
             ResourceKind cargoKind)
             : base(position, moveSpeed, graph, DefaultCarryCapacityPerResource)
         {
-            if (!Enum.IsDefined(typeof(ResourceKind), cargoKind))
-                throw new ArgumentOutOfRangeException(nameof(cargoKind));
 
             CargoKind = cargoKind;
 
@@ -49,12 +47,10 @@ namespace MKFinal.Entities
                     graph,
                     PathfinderMovementType.Caravan
                 });
-
             fsm.AddState<CaravanDeposit>(
                 State.Depositing,
                 onEnterParameters: () => new object[] { inventory, currentResource },
                 onTickParameters: () => new object[] { inventory, currentResource });
-
             fsm.AddState<CaravanMoveToTown>(State.MoveToTown,
                 onTickParameters: () => new object[]
                 {
@@ -108,17 +104,9 @@ namespace MKFinal.Entities
             fsm.SetTransition(State.Depositing, Flags.AlarmRaised, State.Fleeing);
             fsm.SetTransition(State.Extracting, Flags.AlarmRaised, State.Fleeing);
             fsm.SetTransition(State.MoveToTown, Flags.AlarmRaised, State.Fleeing);
-            fsm.SetTransition(
-                 State.Fleeing,
-                 Flags.OnTargetReach,
-                 State.Sheltered,
-                 () => townCenter?.TryShelter(this));
 
-            fsm.SetTransition(
-                State.Sheltered,
-                Flags.AlarmCleared,
-                State.MoveToTarget,
-                () => townCenter?.ReleaseFromShelter(this));
+            fsm.SetTransition(State.Fleeing, Flags.OnTargetReach, State.Sheltered, () => townCenter?.TryShelter(this));
+            fsm.SetTransition(State.Sheltered, Flags.AlarmCleared, State.MoveToTarget, () => townCenter?.ReleaseFromShelter(this));
 
             fsm.SetTransition(State.MoveToTarget, Flags.OnTargetDepleted, State.MoveToTown);
             fsm.SetTransition(State.Depositing, Flags.OnTargetDepleted, State.MoveToTown);

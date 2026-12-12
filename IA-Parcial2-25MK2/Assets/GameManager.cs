@@ -1,13 +1,15 @@
 using IA_Library_MK2;
 using IA_Library_MK2.Entities;
 using IA_Library_MK2.NN;
+using IA_Library_MK2.ECS;
 using MKFinal.Navigation.Graph;
 using MKFinal.World;
 using MKFinal.Entities;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Serialization;
+using MKFinal.Navigation;
 using VoronoiCoordinate = MKFinal.Utils.Utils.Vector2Int;
+
 
 public class GameManager : MonoBehaviour
 {
@@ -43,7 +45,8 @@ public class GameManager : MonoBehaviour
     [SerializeField] private Material wonderMaterial;
 
 
-    [SerializeField, Range(1, 5)] private int voronoiDiagramToShow = 1;
+    private Dictionary<VoronoiCoordinate, VoronoiCoordinate> builderVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
+    [SerializeField, Range(1, 6)] private int voronoiDiagramToShow = 6;
 
 
     [SerializeField] private TMPro.TextMeshProUGUI generationText;
@@ -99,6 +102,7 @@ public class GameManager : MonoBehaviour
         };
 
         simulation = new Simulation(graph, maxTurnsPerGen, herbData, carnData);
+        //ComputeBuilderVoronoi();
     }
 
     private void Update()
@@ -125,6 +129,34 @@ public class GameManager : MonoBehaviour
 
         DrawEntities();
         //DrawVoronoi(voronoiDiagramToShow);
+    }
+
+    private void ComputeBuilderVoronoi()
+    {
+        System.Numerics.Vector2 dimensions = graph.GetGraphDimensions();
+        VoronoiCoordinate mapSize =
+            new VoronoiCoordinate((int)dimensions.X, (int)dimensions.Y);
+        List<VoronoiCoordinate> builderSites = new List<VoronoiCoordinate>();
+
+        foreach (Wonder wonder in simulation.wonders)
+        {
+            if (wonder == null || wonder.Footprint == null)
+                continue;
+
+            foreach (MapNode footprintNode in wonder.Footprint)
+            {
+                System.Numerics.Vector2 coordinate = footprintNode.GetCoordinate();
+                builderSites.Add(
+                    new VoronoiCoordinate((int)coordinate.X, (int)coordinate.Y));
+                break;
+            }
+        }
+
+        builderVoronoi = Voronoi.ComputeBuilderWeightedLookup(
+            graph,
+            builderSites,
+            mapSize,
+            true);
     }
 
     private void DrawEntities()
@@ -286,11 +318,33 @@ public class GameManager : MonoBehaviour
     public void SaveGeneration()
     {
         //simulation.SaveSimulationData(simulation.currentGeneration);
+        SaveSystem.TownResourceSaveData townData = new SaveSystem.TownResourceSaveData(simulation.townCenters[0].Gold, simulation.townCenters[0].Wood, simulation.townCenters[0].Food);
+        SaveSystem.SaveTownResources("Assets/Resources/TownResources.json", townData);
     }
 
     public void LoadGeneration()
     {
         //simulation.LoadSimulationData();
+        TownCenter townCenter = GetTownCenter(0);
+
+        string filePath = System.IO.Path.Combine(
+            Application.dataPath,
+            "Resources",
+            "TownResources.json");
+
+        SaveSystem.TownResourceSaveData data =
+            SaveSystem.LoadTownResources(filePath);
+
+        if (data == null)
+        {
+            Debug.LogWarning($"No town-resource save found at: {filePath}");
+            return;
+        }
+
+        townCenter.RestoreResources(data.Gold, data.Wood, data.Food); 
+
+        UpdateTownCenterResourcesText();
+        Debug.Log("Town resources loaded.");
     }
 
     private void UpdateTownCenterResourcesText()
@@ -344,6 +398,9 @@ public class GameManager : MonoBehaviour
                 break;
             case 5:
                 lookup = simulation.refugeVoronoi;
+                break;
+            case 6:
+                lookup = builderVoronoi;
                 break;
             default:
                 return;
