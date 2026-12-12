@@ -328,5 +328,167 @@ namespace MKFinal.Navigation
             int alt = size - abs;
             return Mathf.Min(abs, alt);
         }
+
+        public static Dictionary<Utils.Utils.Vector2Int, Utils.Utils.Vector2Int> ComputeBuilderWeightedLookup(
+            Graph<MapNode> graph,
+            IList<Utils.Utils.Vector2Int> sites,
+            Utils.Utils.Vector2Int mapSize,
+            bool wrapWorld)
+        {
+            Dictionary<Utils.Utils.Vector2Int, Utils.Utils.Vector2Int> result = new Dictionary<Utils.Utils.Vector2Int, Utils.Utils.Vector2Int>();
+
+            int width = Mathf.Max(1, mapSize.x);
+            int height = Mathf.Max(1, mapSize.y);
+            int nodeCount = width * height;
+
+            MapNode[] nodesByIndex = new MapNode[nodeCount];
+
+            foreach (MapNode node in graph.nodes)
+            {
+                Vector2 coordinate = node.GetCoordinate();
+                int x = (int)coordinate.X;
+                int y = (int)coordinate.Y;
+
+                if (x >= 0 && x < width && y >= 0 && y < height)
+                    nodesByIndex[y * width + x] = node;
+            }
+
+            List<Utils.Utils.Vector2Int> validSites = new List<Utils.Utils.Vector2Int>();
+
+            foreach (Utils.Utils.Vector2Int site in sites)
+            {
+                MapNode siteNode = nodesByIndex[site.y * width + site.x];
+
+                if (siteNode == null || siteNode.IsBlocked() || !siteNode.IsPlains() || siteNode.ResourceNode != null)
+                {
+                    continue;
+                }
+
+                validSites.Add(site);
+            }
+
+            if (validSites.Count == 0)
+                return result;
+
+            long[] distances = new long[nodeCount];
+            int[] ownerSiteIndices = new int[nodeCount];
+
+            for (int i = 0; i < nodeCount; i++)
+            {
+                distances[i] = long.MaxValue;
+                ownerSiteIndices[i] = -1;
+            }
+
+            SortedSet<BuilderVoronoiEntry> frontier = new SortedSet<BuilderVoronoiEntry>();
+            long sequence = 0;
+
+            for (int siteIndex = 0; siteIndex < validSites.Count; siteIndex++)
+            {
+                Utils.Utils.Vector2Int site = validSites[siteIndex];
+                int nodeIndex = site.y * width + site.x;
+
+                distances[nodeIndex] = 0;
+                ownerSiteIndices[nodeIndex] = siteIndex;
+                frontier.Add(new BuilderVoronoiEntry(nodeIndex, siteIndex, 0, sequence++));
+            }
+
+            int[] offsetX = { 1, -1, 0, 0 };
+            int[] offsetY = { 0, 0, 1, -1 };
+
+            while (frontier.Count > 0)
+            {
+                BuilderVoronoiEntry current = frontier.Min;
+                frontier.Remove(current);
+
+                if (current.Distance != distances[current.NodeIndex] ||
+                    current.SiteIndex != ownerSiteIndices[current.NodeIndex])
+                {
+                    continue;
+                }
+
+                int x = current.NodeIndex % width;
+                int y = current.NodeIndex / width;
+
+                for (int direction = 0; direction < 4; direction++)
+                {
+                    int neighborX = x + offsetX[direction];
+                    int neighborY = y + offsetY[direction];
+
+                    if (wrapWorld)
+                    {
+                        neighborX = (neighborX + width) % width;
+                        neighborY = (neighborY + height) % height;
+                    }
+                    else if (neighborX < 0 || neighborX >= width ||
+                             neighborY < 0 || neighborY >= height)
+                    {
+                        continue;
+                    }
+
+                    int neighborIndex = neighborY * width + neighborX;
+                    MapNode neighbor = nodesByIndex[neighborIndex];
+
+                    if (neighbor == null || neighbor.IsBlocked())
+                        continue;
+
+                    // Matches Pathfinder's builder cost for entering a tile.
+                    int stepCost = neighbor.IsMountain() ? 130 : 100;
+                    long candidateDistance = current.Distance + stepCost;
+
+                    if (candidateDistance >= distances[neighborIndex])
+                        continue;
+
+                    distances[neighborIndex] = candidateDistance;
+                    ownerSiteIndices[neighborIndex] = current.SiteIndex;
+
+                    frontier.Add(new BuilderVoronoiEntry(
+                        neighborIndex,
+                        current.SiteIndex,
+                        candidateDistance,
+                        sequence++));
+                }
+            }
+
+            for (int index = 0; index < nodeCount; index++)
+            {
+                int siteIndex = ownerSiteIndices[index];
+
+                if (siteIndex < 0 || nodesByIndex[index] == null || nodesByIndex[index].IsBlocked())
+                    continue;
+
+                int x = index % width;
+                int y = index / width;
+
+                result[new Utils.Utils.Vector2Int(x, y)] = validSites[siteIndex];
+            }
+
+            return result;
+        }
+
+        private struct BuilderVoronoiEntry : System.IComparable<BuilderVoronoiEntry>
+        {
+            public readonly int NodeIndex;
+            public readonly int SiteIndex;
+            public readonly long Distance;
+
+            private readonly long sequence;
+
+            public BuilderVoronoiEntry(int nodeIndex, int siteIndex, long distance, long sequence)
+            {
+                NodeIndex = nodeIndex;
+                SiteIndex = siteIndex;
+                Distance = distance;
+                this.sequence = sequence;
+            }
+
+            public int CompareTo(BuilderVoronoiEntry other)
+            {
+                int distanceComparison = Distance.CompareTo(other.Distance);
+
+                return distanceComparison != 0
+                    ? distanceComparison
+                    : sequence.CompareTo(other.sequence);
+            }
+        }
     }
 }
