@@ -9,9 +9,9 @@ using UnityEngine;
 public class TrainingSimulation : MonoBehaviour
 {
     [SerializeField, Min(1)] private int maxTurnsPerGeneration = 50;
-    [SerializeField, Min(1)] private int herbivorePopulation = 10;
-    [SerializeField, Min(1)] private int lionPopulation = 1;
-    [SerializeField, Min(1)] private int simulationStepsPerFrame = 1;
+    [SerializeField, Min(1)] private int herbivorePopulation = 20;
+    [SerializeField, Min(1)] private int lionPopulation = 5;
+    [SerializeField, Min(1)] private int simulationStepsPerFrame = 10;
     [SerializeField, Min(1)] private int logEveryGenerations = 10;
 
     [SerializeField] private Mesh cube;
@@ -124,7 +124,46 @@ public class TrainingSimulation : MonoBehaviour
 
     private void DrawEntities()
     {
-       
+        foreach (MapNode node in graph.nodes)
+        {
+            ResourceNode resource = node.ResourceNode;
+
+            Material terrainMaterial = node.Terrain switch
+            {
+                NodeTerrain.Plains => plainsMaterial,
+                NodeTerrain.Water => lakeMaterial,
+                NodeTerrain.Mountain => mountainMaterial,
+                NodeTerrain.Desert => desertMaterial,
+                _ => null
+            };
+
+            System.Numerics.Vector2 coordinate = node.GetCoordinate();
+            Vector3 position = GridToWorld(coordinate.X, coordinate.Y);
+
+            DrawSquare(position, terrainMaterial, cellSize);
+
+            Material resourceMaterial = null;
+            if (resource != null)
+            {
+                resourceMaterial = resource.Kind switch
+                {
+                    ResourceKind.Wood => resource.IsDepleted
+                        ? depletedForestMaterial
+                        : forestMaterial,
+                    ResourceKind.Gold => goldMineMaterial,
+                    _ => null
+                };
+            }
+
+            if (resourceMaterial != null)
+            {
+                Vector3 resourcePosition = position;
+                resourcePosition.z -= 1f;
+
+                DrawSquare(resourcePosition, resourceMaterial, cellSize * 0.75f);
+            }
+        }
+
         foreach (Herbivore agent in simulation.herbivores)
         {
             Vector3 position = GridToWorld(agent.position.x, agent.position.y);
@@ -139,8 +178,11 @@ public class TrainingSimulation : MonoBehaviour
 
         foreach (Carnivore agent in simulation.carnivores)
         {
+            Vector3 position = GridToWorld(agent.position.x, agent.position.y);
+            position.z -= 1f;
+
             DrawCapsule(
-                GridToWorld(agent.position.x, agent.position.y),
+                position,
                 carnMaterial,
                 new Vector3(cellSize, cellSize * 0.5f, cellSize));
         }

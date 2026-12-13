@@ -171,6 +171,25 @@ namespace IA_Library_MK2
             ECSManager.Init();
             CreateNaturalResources();
             CreateEntities();
+            CreateNaturalResources();
+            CreateEntities();
+
+            if (trainingOnly)
+            {
+                foreach (MapNode node in graph.nodes)
+                {
+                    ResourceNode resource = node.ResourceNode;
+
+                    if (resource != null &&
+                        resource.Kind == ResourceKind.Wood &&
+                        !resource.IsDepleted)
+                    {
+                        resource.Extract(resource.Amount);
+                    }
+                }
+            }
+
+            CreateECSEntities();
             CreateECSEntities();
 
             if (!trainingOnly)
@@ -181,6 +200,7 @@ namespace IA_Library_MK2
                 CreateStartingVillagers();
                 PlaceWondersForBuilders();
             }
+
         }
         public void UpdateSimulation(float deltaTime)
         {
@@ -1082,7 +1102,7 @@ namespace IA_Library_MK2
                 ResourceNode resource = node.ResourceNode;
                 if (resource == null ||
                     resource.Kind != ResourceKind.Wood ||
-                    resource.IsDepleted)
+                    !resource.IsDepleted)
                 {
                     continue;
                 }
@@ -1118,9 +1138,7 @@ namespace IA_Library_MK2
                 new System.Numerics.Vector2(position.x, position.y));
 
             ResourceNode resource = node?.ResourceNode;
-            return resource != null && resource.Kind == ResourceKind.Wood
-                ? resource
-                : null;
+            return resource != null && resource.Kind == ResourceKind.Wood && resource.IsDepleted ? resource: null;
         }
 
         private MapNode GetNearestWoodResourceMapNode(MKUtil.Vector2 position)
@@ -1133,7 +1151,7 @@ namespace IA_Library_MK2
                 ResourceNode resource = node.ResourceNode;
                 if (resource == null ||
                     resource.Kind != ResourceKind.Wood ||
-                    resource.IsDepleted)
+                    !resource.IsDepleted)
                 {
                     continue;
                 }

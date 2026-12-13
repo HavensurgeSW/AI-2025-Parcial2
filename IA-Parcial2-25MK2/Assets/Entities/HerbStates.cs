@@ -159,7 +159,7 @@ namespace IA_Library_MK2.Entities
             if (herbivore == null)
                 return;
 
-            if (resource == null || resource.IsDepleted)
+            if (resource == null || !resource.IsDepleted)
             {
                 herbivore.ReturnToResourceSearch();
                 return;
@@ -185,12 +185,6 @@ namespace IA_Library_MK2.Entities
                 position.y == resourcePosition.y &&
                 !herbivore.hasEaten)
             {
-                if (resource.Extract(1) <= 0)
-                {
-                    herbivore.ReturnToResourceSearch();
-                    return;
-                }
-
                 herbivore.eatingCounter++;
                 brain.fitnessReward += 20f;
                 herbivore.canRepoduce = true;
@@ -223,7 +217,7 @@ namespace IA_Library_MK2.Entities
         simulation?.SetBrainActive(brain, false);
         return default;
     }
-    }
+}
 
     public class HerbEscape : State
     {
