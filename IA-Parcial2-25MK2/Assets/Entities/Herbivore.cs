@@ -53,7 +53,8 @@ namespace IA_Library_MK2.Entities
             NeuralNetwork moveToEscapeBrain,
             NeuralNetwork eatBrain) : base(sm, graph, StateBrain)
         {
-            nearestFoodPosition = new MKUtil.Vector2(0, 0);
+            nearestFoodPosition = new MKUtil.Vector2(-1, -1);
+            nearestWoodResource = null;
 
             this.stateBrain = StateBrain;
             SM.SetBrainActive(stateBrain, true);
@@ -272,8 +273,12 @@ namespace IA_Library_MK2.Entities
         public override void SettingBrainUpdate(float deltaTime)
         {
             nearestEnemyPosition = SM.GetNearestCarnivorePosition(position);
-            nearestFoodPosition = SM.GetNearestWoodResourcePosition(position);
-            nearestWoodResource = SM.GetWoodResourceAtPosition(nearestFoodPosition);
+
+            if (nearestWoodResource == null)
+            {
+                nearestFoodPosition = SM.GetNearestWoodResourcePosition(position);
+                nearestWoodResource = SM.GetWoodResourceAtPosition(nearestFoodPosition);
+            }
 
             StateBrainUpdate();
             MoveBrainUpdate();
@@ -290,15 +295,15 @@ namespace IA_Library_MK2.Entities
         }
         void MoveBrainUpdate()
         {
-
             float[] moveInputs = new float[moveFoodBrain.inputsCount];
-            for (int i = 0; i < moveInputs.Length; i++) moveInputs[i] = 0f;
+            Vector2 dimensions = GraphDimensions;
+            float maxX = Math.Max(1f, dimensions.x - 1f);
+            float maxY = Math.Max(1f, dimensions.y - 1f);
 
-            moveInputs[0] = position.x;
-            moveInputs[1] = position.y;
-
-            moveInputs[2] = nearestFoodPosition.x;
-            moveInputs[3] = nearestFoodPosition.y;
+            moveInputs[0] = position.x / maxX;
+            moveInputs[1] = position.y / maxY;
+            moveInputs[2] = (nearestFoodPosition.x - position.x) / maxX;
+            moveInputs[3] = (nearestFoodPosition.y - position.y) / maxY;
 
             moveFoodBrain.inputs = moveInputs;
         }

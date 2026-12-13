@@ -94,6 +94,7 @@ namespace IA_Library_MK2
         public Dictionary<VoronoiCoordinate, VoronoiCoordinate> depletedWoodVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
         public Dictionary<VoronoiCoordinate, VoronoiCoordinate> refugeVoronoi = new Dictionary<VoronoiCoordinate, VoronoiCoordinate>();
 
+        public List<MapNode> trainingWoodNodes = new List<MapNode>();
 
         public Simulation(
             Graph<MapNode> graph,
@@ -924,6 +925,8 @@ namespace IA_Library_MK2
             if (!trainingOnly)
                 return;
 
+            trainingWoodNodes.Clear();
+
             int woodNodeCount = 0;
             foreach (MapNode node in graph.nodes)
             {
@@ -988,7 +991,9 @@ namespace IA_Library_MK2
                     0,
                     workSpots);
 
+                trainingWoodNodes.Add(candidate);
                 placedWoodNodes++;
+
                 if (placedWoodNodes >= woodNodeCount)
                     break;
             }

@@ -317,34 +317,17 @@ public class GameManager : MonoBehaviour
 
     public void SaveGeneration()
     {
-        //simulation.SaveSimulationData(simulation.currentGeneration);
-        SaveSystem.TownResourceSaveData townData = new SaveSystem.TownResourceSaveData(simulation.townCenters[0].Gold, simulation.townCenters[0].Wood, simulation.townCenters[0].Food);
-        SaveSystem.SaveTownResources("Assets/Resources/TownResources.json", townData);
+        //simulation.SaveSimulationData(simulation.currentGeneration);  
     }
 
     public void LoadGeneration()
     {
         //simulation.LoadSimulationData();
-        TownCenter townCenter = GetTownCenter(0);
 
         string filePath = System.IO.Path.Combine(
             Application.dataPath,
             "Resources",
             "TownResources.json");
-
-        SaveSystem.TownResourceSaveData data =
-            SaveSystem.LoadTownResources(filePath);
-
-        if (data == null)
-        {
-            Debug.LogWarning($"No town-resource save found at: {filePath}");
-            return;
-        }
-
-        townCenter.RestoreResources(data.Gold, data.Wood, data.Food); 
-
-        UpdateTownCenterResourcesText();
-        Debug.Log("Town resources loaded.");
     }
 
     private void UpdateTownCenterResourcesText()

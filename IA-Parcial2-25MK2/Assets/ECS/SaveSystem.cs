@@ -1,11 +1,10 @@
 using System;
-using System.IO;
 using System.Collections.Generic;
-using System.Linq;
+using System.IO;
 using IA_Library_MK2.NN;
 using Newtonsoft.Json;
 
-namespace IA_Library_MK2.ECS
+namespace MKFinal.Utils
 {
     public static class SaveSystem
     {
@@ -40,90 +39,82 @@ namespace IA_Library_MK2.ECS
             public float[] P;
         }
 
-        [Serializable]
-        public class TownResourceSaveData
+        public static void SaveToJson(string path, NeuralNetwork brain)
         {
-            public int Gold;
-            public int Wood;
-            public int Food;
+            if (string.IsNullOrWhiteSpace(path))
+                throw new ArgumentException("A file path is required.", nameof(path));
 
-            public TownResourceSaveData()
-            {
-            }
+            if (brain == null)
+                throw new ArgumentNullException(nameof(brain));
 
-            public TownResourceSaveData(int gold, int wood, int food)
-            {
-                Gold = gold;
-                Wood = wood;
-                Food = food;
-            }
+            BrainSaveData data = ToBrainSaveData(brain);
+            string fullPath = Path.GetFullPath(path);
+            string directory = Path.GetDirectoryName(fullPath);
+
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
+            string json = JsonConvert.SerializeObject(data, Formatting.Indented);
+            File.WriteAllText(fullPath, json);
         }
 
-        public static void SaveBrain(string filePath, BrainSaveData data, bool prettyPrint = true)
+        public static NeuralNetwork LoadFromJson(string path)
         {
-            if (string.IsNullOrEmpty(filePath))
-                throw new ArgumentException(nameof(filePath));
+            if (string.IsNullOrWhiteSpace(path))
+                throw new ArgumentException("A file path is required.", nameof(path));
+
+            string json = File.ReadAllText(path);
+            BrainSaveData data = JsonConvert.DeserializeObject<BrainSaveData>(json);
+
             if (data == null)
-                throw new ArgumentNullException(nameof(data));
+                throw new InvalidDataException("The JSON file did not contain brain data.");
 
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(filePath)) ?? string.Empty);
-
-            var formatting = prettyPrint ? Formatting.Indented : Formatting.None;
-            string json = JsonConvert.SerializeObject(data, formatting);
-            File.WriteAllText(filePath, json);
-        }
-        public static BrainSaveData LoadBrain(string filePath)
-        {
-            if (string.IsNullOrEmpty(filePath))
-                throw new ArgumentException(nameof(filePath));
-            if (!File.Exists(filePath))
-                return null;
-
-            try
-            {
-                string json = File.ReadAllText(filePath);
-                return JsonConvert.DeserializeObject<BrainSaveData>(json);
-            }
-            catch
-            {
-                return null;
-            }
+            return ToNeuralNetwork(data);
         }
 
-        // -----------------------
-        // Conversion helpers
-        // -----------------------
-
-        public static BrainSaveData FromNeuralNetwork(NeuralNetwork brain)
+        public static BrainSaveData ToBrainSaveData(NeuralNetwork brain)
         {
-            if (brain == null) return null;
+            if (brain == null)
+                throw new ArgumentNullException(nameof(brain));
 
-            var data = new BrainSaveData();
-            data.InputCount = brain.inputsCount;
-            data.OutputCount = brain.outputs != null ? brain.outputs.Length : 0;
+            if (brain.layers == null || brain.layers.Count < 2)
+                throw new InvalidDataException("The neural network must have an input layer and an output layer.");
 
-            var hiddenLayers = brain.GetHiddenLayers();
-            data.HiddenLayerCount = hiddenLayers != null ? hiddenLayers.Length : 0;
-            data.NeuronsPerHiddenLayer = data.HiddenLayerCount > 0
-                ? hiddenLayers.Select(l => l.neuronCount).ToArray()
-                : Array.Empty<int>();
+            List<int> hiddenLayers = new List<int>();
 
-            data.Inputs = brain.inputs != null ? (float[])brain.inputs.Clone() : null;
-            data.Outputs = brain.outputs != null ? (float[])brain.outputs.Clone() : null;
+            for (int i = 1; i < brain.layers.Count - 1; i++)
+                hiddenLayers.Add(brain.layers[i].NeuronsCount);
 
-            data.LayerWeights = new List<LayerWeights>();
-
-            foreach (var layer in brain.layers)
+            BrainSaveData data = new BrainSaveData
             {
-                var lw = new LayerWeights();
-                lw.FromCount = layer.InputsCount;
-                lw.ToCount = layer.NeuronsCount;
-                lw.Weights = layer.GetWeights() ?? Array.Empty<float>();
+                InputCount = brain.inputsCount,
+                OutputCount = brain.layers[brain.layers.Count - 1].NeuronsCount,
+                HiddenLayerCount = hiddenLayers.Count,
+                NeuronsPerHiddenLayer = hiddenLayers.ToArray(),
+                Inputs = brain.inputs == null ? null : (float[])brain.inputs.Clone(),
+                Outputs = brain.outputs == null ? null : (float[])brain.outputs.Clone(),
+                LayerWeights = new List<LayerWeights>()
+            };
 
-                lw.Biases = Enumerable.Repeat(brain.bias, lw.ToCount).ToArray();
-                lw.P = Enumerable.Repeat(brain.p, lw.ToCount).ToArray();
+            foreach (IA_Library_MK2.NN.NeuronLayer layer in brain.layers)
+            {
+                float[] biases = new float[layer.NeuronsCount];
+                float[] ps = new float[layer.NeuronsCount];
 
-                data.LayerWeights.Add(lw);
+                for (int i = 0; i < layer.NeuronsCount; i++)
+                {
+                    biases[i] = brain.bias;
+                    ps[i] = brain.p;
+                }
+
+                data.LayerWeights.Add(new LayerWeights
+                {
+                    FromCount = layer.InputsCount,
+                    ToCount = layer.NeuronsCount,
+                    Weights = (float[])layer.GetWeights().Clone(),
+                    Biases = biases,
+                    P = ps
+                });
             }
 
             return data;
@@ -131,112 +122,82 @@ namespace IA_Library_MK2.ECS
 
         public static NeuralNetwork ToNeuralNetwork(BrainSaveData data)
         {
-            if (data == null) return null;
-
-            int[] hidden = data.NeuronsPerHiddenLayer ?? Array.Empty<int>();
-
-            // Determine bias/p from first layer's Biases/P if present, otherwise use defaults
-            float bias = 1f;
-            float p = 0.5f;
-            if (data.LayerWeights != null && data.LayerWeights.Count > 0)
-            {
-                var first = data.LayerWeights[0];
-                if (first.Biases != null && first.Biases.Length > 0) bias = first.Biases[0];
-                if (first.P != null && first.P.Length > 0) p = first.P[0];
-            }
-
-            var brain = new NeuralNetwork(data.InputCount, hidden, data.OutputCount, bias, p);
-
-            // Concateno todas las weights de las capas y las asigno
-            if (data.LayerWeights != null && data.LayerWeights.Count > 0)
-            {
-                int total = data.LayerWeights.Sum(l => (l.Weights?.Length) ?? 0);
-                var all = new float[total];
-                int offset = 0;
-                foreach (var l in data.LayerWeights)
-                {
-                    if (l.Weights == null) continue;
-                    Array.Copy(l.Weights, 0, all, offset, l.Weights.Length);
-                    offset += l.Weights.Length;
-                }
-
-
-                brain.SetWeights(all);
-
-            }
-
-            // Restore inputs/outputs if present
-            if (data.Inputs != null) brain.inputs = (float[])data.Inputs.Clone();
-            if (data.Outputs != null) brain.outputs = (float[])data.Outputs.Clone();
-
-            return brain;
-        }
-
-        // -----------------------
-        // NeuralData conversion
-        // -----------------------
-
-        public static BrainSaveData FromNeuralData(NeuralData nd)
-        {
-            if (nd == null) return null;
-
-            var data = FromNeuralNetwork(nd.brainStructure) ?? new BrainSaveData();
-
-            data.EliteCount = nd.eliteCount;
-            data.MutationChance = nd.mutationChance;
-            data.MutationRate = nd.mutationRate;
-            data.Generation = nd.generationCount;
-
-            return data;
-        }
-
-        public static NeuralData ToNeuralData(BrainSaveData data)
-        {
-            if (data == null) return null;
-
-            var nd = new NeuralData();
-
-            nd.eliteCount = data.EliteCount;
-            nd.mutationChance = data.MutationChance;
-            nd.mutationRate = data.MutationRate;
-            nd.generationCount = data.Generation;
-
-            nd.brainStructure = ToNeuralNetwork(data);
-
-            return nd;
-        }
-
-        public static void SaveTownResources(string filePath, TownResourceSaveData data)
-        {
-            if (string.IsNullOrEmpty(filePath))
-                throw new ArgumentException(nameof(filePath));
             if (data == null)
                 throw new ArgumentNullException(nameof(data));
-            if (data.Gold < 0 || data.Wood < 0 || data.Food < 0)
-                throw new ArgumentOutOfRangeException(nameof(data), "Town resources cannot be negative.");
 
-            string directory = Path.GetDirectoryName(Path.GetFullPath(filePath));
-            if (!string.IsNullOrEmpty(directory))
-                Directory.CreateDirectory(directory);
+            if (data.InputCount <= 0 || data.OutputCount <= 0)
+                throw new InvalidDataException("InputCount and OutputCount must be greater than zero.");
 
-            string json = JsonConvert.SerializeObject(data, Formatting.Indented);
-            File.WriteAllText(filePath, json);
-        }
+            int[] hidden = data.NeuronsPerHiddenLayer ?? new int[0];
+            float bias = 1f;
+            float p = 0.5f;
 
-        public static TownResourceSaveData LoadTownResources(string filePath)
-        {
-            if (string.IsNullOrEmpty(filePath))
-                throw new ArgumentException(nameof(filePath));
-            if (!File.Exists(filePath))
-                return null;
+            if (data.LayerWeights == null || data.LayerWeights.Count == 0)
+                throw new InvalidDataException("The save data does not contain layer weights.");
 
-            TownResourceSaveData data =
-                JsonConvert.DeserializeObject<TownResourceSaveData>(File.ReadAllText(filePath));
+            LayerWeights firstLayer = data.LayerWeights[0];
 
-            if (data == null || data.Gold < 0 || data.Wood < 0 || data.Food < 0)
-                throw new InvalidDataException("The town-resource save file is invalid.");
+            if (firstLayer == null)
+                throw new InvalidDataException("The first layer entry is missing.");
 
-            return data;
+            if (firstLayer.Biases != null && firstLayer.Biases.Length > 0)
+                bias = firstLayer.Biases[0];
+
+            if (firstLayer.P != null && firstLayer.P.Length > 0)
+                p = firstLayer.P[0];
+
+            NeuralNetwork brain = NeuralNetwork.CreateBrain(
+                data.InputCount,
+                hidden,
+                data.OutputCount,
+                bias,
+                p);
+
+            if (data.LayerWeights.Count != brain.layers.Count)
+                throw new InvalidDataException("The saved layer count does not match the saved network topology.");
+
+            List<float> allWeights = new List<float>();
+
+            for (int i = 0; i < brain.layers.Count; i++)
+            {
+                IA_Library_MK2.NN.NeuronLayer networkLayer = brain.layers[i];
+                LayerWeights savedLayer = data.LayerWeights[i];
+
+                if (savedLayer == null ||
+                    savedLayer.FromCount != networkLayer.InputsCount ||
+                    savedLayer.ToCount != networkLayer.NeuronsCount)
+                {
+                    throw new InvalidDataException("A saved layer does not match the network topology.");
+                }
+
+                if (savedLayer.Weights == null ||
+                    savedLayer.Weights.Length != networkLayer.totalWeights)
+                {
+                    throw new InvalidDataException("A saved layer has an invalid number of weights.");
+                }
+
+                allWeights.AddRange(savedLayer.Weights);
+            }
+
+            brain.SetWeights(allWeights.ToArray());
+
+            if (data.Inputs != null)
+            {
+                if (data.Inputs.Length != data.InputCount)
+                    throw new InvalidDataException("The saved inputs do not match InputCount.");
+
+                brain.inputs = (float[])data.Inputs.Clone();
+            }
+
+            if (data.Outputs != null)
+            {
+                if (data.Outputs.Length != data.OutputCount)
+                    throw new InvalidDataException("The saved outputs do not match OutputCount.");
+
+                brain.outputs = (float[])data.Outputs.Clone();
+            }
+
+            return brain;
         }
     }
 }
