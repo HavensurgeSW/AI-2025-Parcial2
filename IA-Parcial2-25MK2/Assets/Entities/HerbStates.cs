@@ -74,22 +74,44 @@ namespace IA_Library_MK2.Entities
 
                 for (int i = 0; i < movementPerTurn; i++)
                 {
+                    Vector2 previousPosition = position;
                     Vector2 newPos = new Vector2(position.x + dir.x, position.y + dir.y);
                     newPos.x = MKMath.Clamp(newPos.x, minX, maxX);
                     newPos.y = MKMath.Clamp(newPos.y, minY, maxY);
 
                     onMove?.Invoke(dir);
-                    position = newPos;
 
-                    if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
-                        (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
+                    if (herb != null)
+                    {
+                        position = herb.position;
+
+                        if (position.x == previousPosition.x &&
+                            position.y == previousPosition.y)
+                        {
+                            brain.fitnessReward -= 10f;
+                            brain.fitnessMultiplier = Math.Max(
+                                0f,
+                                brain.fitnessMultiplier - 0.5f);
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        position = newPos;
+                    }
+
+                    if ((position.x == minX && dir.x < 0) ||
+                        (position.x == maxX && dir.x > 0) ||
+                        (position.y == minY && dir.y < 0) ||
+                        (position.y == maxY && dir.y > 0))
                     {
                         brain.fitnessReward -= 10.0f;
                         brain.fitnessMultiplier -= 0.5f;
                         break;
                     }
 
-                    float distanceFromPlant = MKMath.GetLinearDistanceFrom(newPos, nearFoodPos);
+                    float distanceFromPlant =
+                        MKMath.GetLinearDistanceFrom(position, nearFoodPos);
                     float delta = previousDistance - distanceFromPlant;
 
                     if (delta > 0f)
@@ -100,12 +122,14 @@ namespace IA_Library_MK2.Entities
                     else if (delta < 0f)
                     {
                         brain.fitnessMultiplier -= 0.05f;
-                        if (brain.fitnessMultiplier < 0f) brain.fitnessMultiplier = 0f;
+                        if (brain.fitnessMultiplier < 0f)
+                            brain.fitnessMultiplier = 0f;
                     }
 
                     previousDistance = distanceFromPlant;
 
-                    if (newPos.x == nearFoodPos.x && newPos.y == nearFoodPos.y)
+                    if (position.x == nearFoodPos.x &&
+                        position.y == nearFoodPos.y)
                     {
                         askForTransition?.Invoke();
                         break;
@@ -170,7 +194,8 @@ namespace IA_Library_MK2.Entities
                 herbivore.currentResourceBeingHarvested = resource;
                 herbivore.eatingCounter = 0;
 
-                if (position.x != resourcePosition.x || position.y != resourcePosition.y)
+                if (position.x != resourcePosition.x ||
+                    position.y != resourcePosition.y)
                 {
                     herbivore.ReturnToResourceSearch();
                     return;
@@ -197,9 +222,6 @@ namespace IA_Library_MK2.Entities
                     herbivore.eatingCounter = 0;
                     askForTransition?.Invoke();
                 }
-
-                if (resource.IsDepleted)
-                    herbivore.ReturnToResourceSearch();
             }
             else if (herbivore.hasEaten)
             {

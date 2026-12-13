@@ -169,9 +169,6 @@ namespace IA_Library_MK2
             }
 
             ECSManager.Init();
-            CreateNaturalResources();
-            CreateEntities();
-            CreateNaturalResources();
             CreateEntities();
 
             if (trainingOnly)
@@ -188,8 +185,6 @@ namespace IA_Library_MK2
                     }
                 }
             }
-
-            CreateECSEntities();
             CreateECSEntities();
 
             if (!trainingOnly)
@@ -254,8 +249,6 @@ namespace IA_Library_MK2
 
         private void EpochSpeciesAgentsHerbivores()
         {
-            if (herbivores == null || herbivores.Count == 0) return;
-
             List<AgentGenome> agents = new List<AgentGenome>(herbivores.Count);
             List<int> survivorIndices = new List<int>();
             float totalFitness = 0f;
@@ -273,6 +266,7 @@ namespace IA_Library_MK2
 
                 if (h.hasEaten)
                     f += 2000f;
+
                 if (h.lives > 0)
                     f += 25f;
 
@@ -367,8 +361,6 @@ namespace IA_Library_MK2
 
         private void EpochSpeciesAgentsCarnivores()
         {
-            if (carnivores == null || carnivores.Count == 0) return;
-
             var agents = new List<AgentGenome>(carnivores.Count);
             int survivorCount = 0;
             float totalFitness = 0f;
@@ -803,6 +795,13 @@ namespace IA_Library_MK2
             {
                 if (!node.IsPlains() || node.ResourceNode != null)
                     continue;
+
+                if (trainingOnly)
+                {
+                    System.Numerics.Vector2 coordinate = node.GetCoordinate();
+                    if (coordinate.Y < minY || coordinate.Y > maxY)
+                        continue;
+                }
 
                 bool hasWorkSpot = false;
                 foreach (MapNode neighbor in graph.GetNeighbors(node))

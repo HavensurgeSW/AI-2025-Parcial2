@@ -30,6 +30,9 @@ public class TrainingSimulation : MonoBehaviour
     [SerializeField] private Material carcassMaterial;
     [SerializeField] private Material carnMaterial;
 
+    [SerializeField] private TMPro.TextMeshProUGUI generationText;
+    [SerializeField] private TMPro.TextMeshProUGUI turnText;
+
     [SerializeField, Min(0.01f)] private float cellSize = 1f;
 
     private Simulation simulation;
@@ -101,6 +104,10 @@ public class TrainingSimulation : MonoBehaviour
 
         for (int step = 0; step < simulationStepsPerFrame; step++)
             simulation.UpdateSimulation(Time.fixedDeltaTime);
+
+
+        generationText.text = $"Generation: {simulation.currentGeneration}";
+        turnText.text = $"Turn: {simulation.currentTurn}/{maxTurnsPerGeneration}";
 
         if (simulation.currentGeneration != lastLoggedGeneration &&
             simulation.currentGeneration % logEveryGenerations == 0)
