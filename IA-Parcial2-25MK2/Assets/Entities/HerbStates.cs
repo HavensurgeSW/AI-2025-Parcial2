@@ -34,7 +34,7 @@ namespace IA_Library_MK2.Entities
             float[] outputs = parameters[0] as float[];
             Vector2 position = (Vector2)parameters[1];
             Vector2 nearFoodPos = (Vector2)parameters[2];
-            var onMove = parameters[3] as Action<Vector2>;
+            Action<Vector2> onMove = parameters[3] as Action<Vector2>;
             Action askForTransition = parameters[4] as Action;
             ResourceNode resource = parameters[5] as ResourceNode;
             Vector2 mapSize = (Vector2)parameters[6];
@@ -43,6 +43,13 @@ namespace IA_Library_MK2.Entities
             BehaviourActions behaviour = new BehaviourActions();
             behaviour.AddMultiThreadableBehaviour(0, () =>
             {
+                if (position.x == nearFoodPos.x &&
+                    position.y == nearFoodPos.y)
+                {
+                    askForTransition?.Invoke();
+                    return;
+                }
+
                 positiveHalf = 0.5f;
                 negativeHalf = -0.5f;
 
@@ -50,10 +57,12 @@ namespace IA_Library_MK2.Entities
                     previousDistance = MKMath.GetLinearDistanceFrom(position, nearFoodPos);
 
                 int movementPerTurn = 0;
-                if (outputs[0] > positiveHalf) movementPerTurn = 3;
-                else if (outputs[0] > 0) movementPerTurn = 2;
-                else if (outputs[0] > negativeHalf) movementPerTurn = 1;
-                else movementPerTurn = 0;
+                if (outputs[0] > positiveHalf)
+                    movementPerTurn = 3;
+                else if (outputs[0] > 0)
+                    movementPerTurn = 2;
+                else if (outputs[0] > negativeHalf)
+                    movementPerTurn = 1;
 
                 float aux = -1;
                 int auxResult = 0;
@@ -68,7 +77,8 @@ namespace IA_Library_MK2.Entities
 
                 Vector2 dir = moveUtil.GetDirOnOutput(auxResult);
 
-                int minX = 0, minY = 0;
+                int minX = 0;
+                int minY = 0;
                 int maxX = Math.Max(0, mapSize.x - 1);
                 int maxY = Math.Max(0, mapSize.y - 1);
 
@@ -105,7 +115,7 @@ namespace IA_Library_MK2.Entities
                         (position.y == minY && dir.y < 0) ||
                         (position.y == maxY && dir.y > 0))
                     {
-                        brain.fitnessReward -= 10.0f;
+                        brain.fitnessReward -= 10f;
                         brain.fitnessMultiplier -= 0.5f;
                         break;
                     }
@@ -116,7 +126,7 @@ namespace IA_Library_MK2.Entities
 
                     if (delta > 0f)
                     {
-                        brain.fitnessReward += 10.0f;
+                        brain.fitnessReward += 10f;
                         brain.fitnessMultiplier += 0.1f;
                     }
                     else if (delta < 0f)

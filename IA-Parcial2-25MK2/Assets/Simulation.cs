@@ -265,7 +265,7 @@ namespace IA_Library_MK2
                     (h.moveToEscapeBrain?.fitness ?? 0f);
 
                 if (h.hasEaten)
-                    f += 2000f;
+                    f += 20000f;
 
                 if (h.lives > 0)
                     f += 25f;
@@ -462,7 +462,7 @@ namespace IA_Library_MK2
             {
                 Herbivore herb = herbivores[i];
                 herb.Reset(); // reset first
-                var spawn = RandomizePositionBetween(new MKUtil.Vector2(0, 0), new MKUtil.Vector2(worldWidth - 1, bottomMaxY));
+                var spawn = RandomizePositionBetween(new MKUtil.Vector2(0, 0), new MKUtil.Vector2(worldWidth - 1, worldHeight-1));
                 herb.position.x = spawn.x;
                 herb.position.y = spawn.y;
             }
@@ -739,7 +739,7 @@ namespace IA_Library_MK2
 
                 MKUtil.Vector2 spawn = RandomizePositionBetween(
                     new MKUtil.Vector2(0, 0),
-                    new MKUtil.Vector2(worldWidth - 1, bottomMaxY));
+                    new MKUtil.Vector2(worldWidth - 1, worldHeight-1));               
 
                 newHerbivore.position.x = spawn.x;
                 newHerbivore.position.y = spawn.y;
@@ -921,13 +921,77 @@ namespace IA_Library_MK2
 
         private void RecreateNaturalResources()
         {
-            //foreach (MapNode node in graph.nodes)
-            //{
-            //    if (node.ResourceNode != null && node.ResourceNode.Kind == ResourceKind.Wood)
-            //        node.ResourceNode = null;
-            //}
+            if (!trainingOnly)
+                return;
 
-            //CreateNaturalResources();
+            int woodNodeCount = 0;
+            foreach (MapNode node in graph.nodes)
+            {
+                ResourceNode resource = node.ResourceNode;
+                if (resource != null && resource.Kind == ResourceKind.Wood)
+                {
+                    node.ResourceNode = null;
+                    woodNodeCount++;
+                }
+            }
+
+            if (woodNodeCount == 0)
+                return;
+
+            System.Numerics.Vector2 dimensions = graph.GetGraphDimensions();
+            int worldHeight = Math.Max(1, (int)dimensions.Y);
+            int minY = worldHeight / 4;
+            int maxY = (worldHeight * 3) / 4;
+
+            if (maxY <= minY)
+            {
+                minY = 0;
+                maxY = worldHeight;
+            }
+
+            List<MapNode> candidates = new List<MapNode>();
+            foreach (MapNode node in graph.nodes)
+            {
+                if (!node.IsPlains() || node.ResourceNode != null)
+                    continue;
+
+                System.Numerics.Vector2 coordinate = node.GetCoordinate();
+                if (coordinate.Y < minY || coordinate.Y > maxY)
+                    continue;
+
+                candidates.Add(node);
+            }
+
+            for (int i = candidates.Count - 1; i > 0; i--)
+            {
+                int swapIndex = random.Next(i + 1);
+                MapNode temporary = candidates[i];
+                candidates[i] = candidates[swapIndex];
+                candidates[swapIndex] = temporary;
+            }
+
+            int placedWoodNodes = 0;
+            foreach (MapNode candidate in candidates)
+            {
+                List<MapNode> workSpots = new List<MapNode>();
+                foreach (MapNode neighbor in graph.GetNeighbors(candidate))
+                {
+                    if (!neighbor.IsBlocked())
+                        workSpots.Add(neighbor);
+                }
+
+                if (workSpots.Count == 0)
+                    continue;
+
+                candidate.ResourceNode = new ResourceNode(
+                    ResourceKind.Wood,
+                    0,
+                    workSpots);
+
+                placedWoodNodes++;
+                if (placedWoodNodes >= woodNodeCount)
+                    break;
+            }
         }
         private void CreateECSEntities()
         {

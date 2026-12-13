@@ -44,7 +44,7 @@ public class TrainingSimulation : MonoBehaviour
     {
         Application.runInBackground = true;
 
-        graph = Graph<MapNode>.BuildProposedMap();
+        graph = Graph<MapNode>.BuildPlainsMap();
 
         float herbBias = 0f;
         float herbP = 1f;
