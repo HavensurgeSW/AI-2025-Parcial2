@@ -24,21 +24,17 @@ namespace IA_Library_MK2
         private const int FoodAmountPerLake = 100;
         private const int GoldAmountPerNode = 100;
         private const int GoldMineCount = 30;
-        private int maxWoodNodes = 40;
+        private int maxWoodNodes = 1;
 
         GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
         private bool trainingOnly;
         private int maxHerbivores = 40;
         private int maxCarnCount = 15;
-        int maxPlants;
-
 
         int maxTurnsPerGen = 50;
         public int currentGeneration = 1;
         public int currentTurn = 0;
 
-        int totalHerbivores;
-        int totalCarnivores;
 
         public float averageHerbFitness = 0f;
         public float averageCarnFitness = 0f;
@@ -151,16 +147,21 @@ namespace IA_Library_MK2
 
             if (carnModel != null && carnModel.Count >= 3)
             {
+                int carnivoreEliteCount = Math.Min(1, Math.Max(0, maxCarnCount - 1));
+
                 carnStateBrainData = new NeuralData
                 {
+                    eliteCount = carnivoreEliteCount,
                     brainStructure = carnModel[0].CreateBrain()
                 };
                 carnMoveBrainData = new NeuralData
                 {
+                    eliteCount = carnivoreEliteCount,
                     brainStructure = carnModel[1].CreateBrain()
                 };
                 carnEatBrainData = new NeuralData
                 {
+                    eliteCount = carnivoreEliteCount,
                     brainStructure = carnModel[2].CreateBrain()
                 };
 
@@ -362,7 +363,7 @@ namespace IA_Library_MK2
 
         private void EpochSpeciesAgentsCarnivores()
         {
-            var agents = new List<AgentGenome>(carnivores.Count);
+            List<AgentGenome> agents = new List<AgentGenome>(carnivores.Count);
             int survivorCount = 0;
             float totalFitness = 0f;
 
@@ -1518,7 +1519,7 @@ namespace IA_Library_MK2
                 if (wonderSite == null)
                     continue;
 
-                var wonder = new Wonder(new[] { wonderSite });
+                Wonder wonder = new Wonder(new[] { wonderSite });
                 if (!builder.AssignWonder(wonder, workSpot))
                     continue;
 
@@ -1526,6 +1527,105 @@ namespace IA_Library_MK2
                 occupiedWonderNodes.Add(wonderSite);
                 claimedWorkSpots.Add(workSpot);
             }
+        }
+
+        public void LoadHerbivoreBrains(List<NeuralNetwork> loadedBrains)
+        {
+            if (loadedBrains == null)
+                throw new ArgumentNullException(nameof(loadedBrains));
+
+            int expectedCount = herbivores.Count * 4;
+
+            if (loadedBrains.Count != expectedCount)
+                throw new ArgumentException(
+                    $"Expected {expectedCount} herbivore brains but received {loadedBrains.Count}.",
+                    nameof(loadedBrains));
+
+            for (int i = 0; i < herbivores.Count; i++)
+            {
+                Herbivore herbivore = herbivores[i];
+                int brainIndex = i * 4;
+
+                ValidateCompatibleBrain(herbivore.stateBrain, loadedBrains[brainIndex]);
+                ValidateCompatibleBrain(herbivore.moveFoodBrain, loadedBrains[brainIndex + 1]);
+                ValidateCompatibleBrain(herbivore.eatBrain, loadedBrains[brainIndex + 2]);
+                ValidateCompatibleBrain(herbivore.moveToEscapeBrain, loadedBrains[brainIndex + 3]);
+            }
+
+            for (int i = 0; i < herbivores.Count; i++)
+            {
+                Herbivore herbivore = herbivores[i];
+                int brainIndex = i * 4;
+
+                ReplaceBrainInEcs(herbivore.stateBrain, loadedBrains[brainIndex]);
+                herbivore.stateBrain = loadedBrains[brainIndex];
+
+                ReplaceBrainInEcs(herbivore.moveFoodBrain, loadedBrains[brainIndex + 1]);
+                herbivore.moveFoodBrain = loadedBrains[brainIndex + 1];
+
+                ReplaceBrainInEcs(herbivore.eatBrain, loadedBrains[brainIndex + 2]);
+                herbivore.eatBrain = loadedBrains[brainIndex + 2];
+
+                ReplaceBrainInEcs(herbivore.moveToEscapeBrain, loadedBrains[brainIndex + 3]);
+                herbivore.moveToEscapeBrain = loadedBrains[brainIndex + 3];
+            }
+        }
+
+        private static void ValidateCompatibleBrain(NeuralNetwork currentBrain, NeuralNetwork loadedBrain)
+        {
+            if (currentBrain == null || loadedBrain == null)
+                throw new InvalidDataException("A current or loaded brain is null.");
+
+            if (currentBrain.inputsCount != loadedBrain.inputsCount ||
+                currentBrain.layers.Count != loadedBrain.layers.Count)
+            {
+                throw new InvalidDataException("A loaded brain has an incompatible topology.");
+            }
+
+            for (int i = 0; i < currentBrain.layers.Count; i++)
+            {
+                if (currentBrain.layers[i].InputsCount != loadedBrain.layers[i].InputsCount ||
+                    currentBrain.layers[i].NeuronsCount != loadedBrain.layers[i].NeuronsCount)
+                {
+                    throw new InvalidDataException("A loaded brain has an incompatible layer topology.");
+                }
+            }
+        }
+
+        private void ReplaceBrainInEcs(NeuralNetwork oldBrain, NeuralNetwork newBrain)
+        {
+            uint entityId = 0;
+            bool found = false;
+
+            foreach (KeyValuePair<uint, NeuralNetwork> entry in AIentities)
+            {
+                if (ReferenceEquals(entry.Value, oldBrain))
+                {
+                    entityId = entry.Key;
+                    found = true;
+                    break;
+                }
+            }
+
+            newBrain.inputs = null;
+
+            ECSManager.GetComponent<InputLayerComponent>(entityId).layer = newBrain.GetInputLayer();
+            ECSManager.GetComponent<HiddenLayerComponent>(entityId).hiddenLayers = newBrain.GetHiddenLayers();
+            ECSManager.GetComponent<OutputLayerComponent>(entityId).layer = newBrain.GetOutputLayer();
+
+            InputComponent input = ECSManager.GetComponent<InputComponent>(entityId);
+            input.inputs = null;
+            input.size = newBrain.inputsCount;
+
+            OutputComponent output = ECSManager.GetComponent<OutputComponent>(entityId);
+            int outputCount = newBrain.layers[newBrain.layers.Count - 1].NeuronsCount;
+            output.output = new float[outputCount];
+            newBrain.outputs = output.output;
+
+            ECSManager.GetComponent<BiasComponent>(entityId).bias = newBrain.bias;
+            ECSManager.GetComponent<SigmoidComponent>(entityId).sigmoid = newBrain.p;
+
+            AIentities[entityId] = newBrain;
         }
     }
 }

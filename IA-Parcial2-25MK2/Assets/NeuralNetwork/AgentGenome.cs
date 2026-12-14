@@ -16,7 +16,7 @@ namespace IA_Library_MK2.NN
         public Species Kind { get; }
         public int AgentIndex { get; } // index within species list (e.g., herbivores[i])
         public Genome Compound;        // Para GenAl esto es un solo genoma que uso para todo en seguidilla
-        public float Fitness;          // agent-level fitness
+        public float Fitness;          
 
         // Mapping from compound genome into each brain instance
         public struct Segment

@@ -25,11 +25,9 @@ namespace IA_Library_MK2.Entities
         private MKUtil.Vector2 nearestEnemyPosition;
         private ResourceNode nearestWoodResource;
 
-        public int eatingCounter = 0;
         public ResourceNode currentResourceBeingHarvested = null;
 
-        // Die after 2 hits per spec
-        public int lives = 2;
+        public int lives = 1;
         public bool hasEaten = false;
         public bool canBeEatenByCarn = false; 
         public bool canBeEatenByScav = false;
@@ -93,8 +91,7 @@ namespace IA_Library_MK2.Entities
                     nearestFoodPosition,
                     nearestWoodResource,
                     onTransitionCriteriaMet,
-                    this,
-                    maxFood
+                    this
                 },
                 onExitParameters: () => new object[] { eatBrain, SM }
             );
@@ -221,12 +218,12 @@ namespace IA_Library_MK2.Entities
 
         public override void Reset()
         {
-            lives = 2;
+            lives = 1;
             hasEaten = false;
             eaten = false;
             currentFood = 0;
-            eatingCounter = 0;
             currentResourceBeingHarvested = null;
+            ClearFoodTarget();
 
             moveFoodBrain?.ResetFitness();
             moveToEscapeBrain?.ResetFitness();
@@ -344,8 +341,13 @@ namespace IA_Library_MK2.Entities
         public void ReturnToResourceSearch()
         {
             currentResourceBeingHarvested = null;
-            eatingCounter = 0;
             fsm.Transition(Flags.OnTransitionMoveToEat);
+        }
+
+        private void ClearFoodTarget()
+        {
+            nearestWoodResource = null;
+            nearestFoodPosition = new MKUtil.Vector2(-1, -1);
         }
     }
 }

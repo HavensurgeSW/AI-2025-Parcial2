@@ -108,31 +108,10 @@ public class TrainingSimulation : MonoBehaviour
         {
             simulation.UpdateSimulation(MKFinal.Utils.Time.deltaTime);
 
-            if (savedGeneration500 || simulation.currentGeneration <= 300)
-                continue;
-
-            savedGeneration500 = true;
-
-            if (simulation.herbivores.Count == 0 ||
-                simulation.herbivores[0].stateBrain == null)
+            if (!savedGeneration500 && simulation.currentGeneration > 150)
             {
-                Debug.LogError("Could not save: no herbivore state brain is available.");
-                continue;
-            }
-
-            string savePath = System.IO.Path.Combine(
-                Application.dataPath,
-                "Resources",
-                "brain-generation-500.json");
-
-            try
-            {
-                SaveSystem.SaveToJson(savePath, simulation.herbivores[0].moveFoodBrain);
-                Debug.Log($"Saved herbivore move food brain to: {savePath}");
-            }
-            catch (System.Exception exception)
-            {
-                Debug.LogError($"Failed to save brain: {exception.Message}");
+                savedGeneration500 = true;
+                SaveHerbivoreBrains();
             }
         }
 
@@ -229,5 +208,87 @@ public class TrainingSimulation : MonoBehaviour
         material.SetPass(0);
         Matrix4x4 matrix = Matrix4x4.TRS(position, Quaternion.identity, scale);
         Graphics.DrawMeshNow(capsule, matrix);
+    }
+
+    public void LoadSavedHerbivoreBrains()
+    {
+        if (simulation == null)
+        {
+            Debug.LogError("Cannot load brains before the simulation is initialized.");
+            return;
+        }
+
+        string savePath = System.IO.Path.Combine(
+            Application.dataPath,
+            "Resources",
+            "brain-generation-500.json");
+
+        try
+        {
+            int loadedGeneration;
+            List<NeuralNetwork> loadedBrains =
+                SaveSystem.LoadNetworksFromJson(savePath, out loadedGeneration);
+
+            simulation.LoadHerbivoreBrains(loadedBrains);
+            simulation.currentGeneration = loadedGeneration;
+            simulation.currentTurn = 0;
+            lastLoggedGeneration = loadedGeneration;
+            savedGeneration500 = true;
+
+            Debug.Log($"Loaded herbivore brains from generation {loadedGeneration}.");
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError($"Failed to load herbivore brains: {exception.Message}");
+        }
+    }
+
+    public void SaveHerbivoreBrains()
+    {
+        if (simulation == null)
+        {
+            Debug.LogError("Cannot save brains before the simulation is initialized.");
+            return;
+        }
+
+        if (simulation.herbivores.Count == 0)
+        {
+            Debug.LogError("Could not save: there are no herbivores.");
+            return;
+        }
+
+        string savePath = System.IO.Path.Combine(
+            Application.dataPath,
+            "Resources",
+            "brain-generation-500.json");
+
+        try
+        {
+            List<NeuralNetwork> herbivoreBrains = new List<NeuralNetwork>();
+
+            foreach (Herbivore herbivore in simulation.herbivores)
+            {
+                herbivoreBrains.Add(herbivore.stateBrain);
+                herbivoreBrains.Add(herbivore.moveFoodBrain);
+                herbivoreBrains.Add(herbivore.eatBrain);
+                herbivoreBrains.Add(herbivore.moveToEscapeBrain);
+            }
+
+            SaveSystem.SaveToJson(
+                savePath,
+                herbivoreBrains,
+                simulation.currentGeneration);
+
+            Debug.Log($"Saved herbivore brains to: {savePath}");
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError($"Failed to save brains: {exception.Message}");
+        }
+    }
+
+    public void Hello()
+    {
+        Debug.Log("Hello from TrainingSimulation!");
     }
 }

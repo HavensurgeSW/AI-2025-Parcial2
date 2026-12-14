@@ -136,6 +136,10 @@ namespace IA_Library_MK2.Entities
                             brain.fitnessMultiplier = 0f;
                     }
 
+                    float currentPotential = GetFoodPotential(distanceFromPlant);
+                    float previousPotential = GetFoodPotential(previousDistance);
+
+                    brain.fitnessReward += currentPotential - previousPotential;
                     previousDistance = distanceFromPlant;
 
                     if (position.x == nearFoodPos.x &&
@@ -163,10 +167,19 @@ namespace IA_Library_MK2.Entities
             });
             return behaviourActions;
         }
+
+        private float GetFoodPotential(float distance)
+        {
+            if (distance > 5f)
+                return -distance;
+
+            return -5f + ((5f - distance) * 50f);
+        }
     }
 
     public class HerbEating : State
     {
+    private const float SuccessfulEatingReward = 1000f;
     private NeuralNetwork brain;
 
     public override BehaviourActions GetOnEnterBehaviours(params object[] parameters)
@@ -185,12 +198,11 @@ namespace IA_Library_MK2.Entities
         ResourceNode resource = parameters[3] as ResourceNode;
         Action askForTransition = parameters.Length > 4 ? parameters[4] as Action : null;
         Herbivore herbivore = parameters.Length > 5 ? parameters[5] as Herbivore : null;
-        int harvestGoal = parameters.Length > 6 ? (int)parameters[6] : 0;
 
         BehaviourActions behaviour = new BehaviourActions();
         behaviour.AddMultiThreadableBehaviour(0, () =>
         {
-            if (herbivore == null)
+            if (herbivore == null || brain == null)
                 return;
 
             if (resource == null || !resource.IsDepleted)
@@ -202,7 +214,6 @@ namespace IA_Library_MK2.Entities
             if (!ReferenceEquals(herbivore.currentResourceBeingHarvested, resource))
             {
                 herbivore.currentResourceBeingHarvested = resource;
-                herbivore.eatingCounter = 0;
 
                 if (position.x != resourcePosition.x ||
                     position.y != resourcePosition.y)
@@ -212,32 +223,26 @@ namespace IA_Library_MK2.Entities
                 }
             }
 
-            if (outputs == null || outputs.Length == 0)
-                return;
-
-            if (outputs[0] >= 0f &&
-                position.x == resourcePosition.x &&
-                position.y == resourcePosition.y &&
-                !herbivore.hasEaten)
+            if (herbivore.hasEaten)
             {
-                herbivore.eatingCounter++;
-                brain.fitnessReward += 20f;
-                herbivore.canRepoduce = true;
-
-                if (herbivore.eatingCounter >= harvestGoal)
-                {
-                    herbivore.hasEaten = true;
-                    herbivore.movedAfterEatingRewarded = false;
-                    brain.fitnessReward += 30f;
-                    herbivore.eatingCounter = 0;
-                    askForTransition?.Invoke();
-                }
-            }
-            else if (herbivore.hasEaten)
-            {
-                brain.fitnessMultiplier += 0.1f;
                 askForTransition?.Invoke();
+                return;
             }
+
+            if (outputs == null ||
+                outputs.Length == 0 ||
+                outputs[0] < 0f ||
+                position.x != resourcePosition.x ||
+                position.y != resourcePosition.y)
+            {
+                return;
+            }
+
+            herbivore.hasEaten = true;
+            herbivore.canRepoduce = true;
+            herbivore.movedAfterEatingRewarded = false;
+            brain.fitnessReward += SuccessfulEatingReward;
+            askForTransition?.Invoke();
         });
 
         return behaviour;

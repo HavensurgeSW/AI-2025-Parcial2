@@ -47,17 +47,15 @@ public class Carnivore : AI_Agent
         fsm.AddState<CarnMoveState>(
             States.MoveToFood,
             onEnterParameters: () => new object[] { this.moveBrain, SM },
-            onTickParameters: () => new object[]
-            {
+            onTickParameters: () => new object[]{
                 moveBrain.outputs,
                 position,
                 NearestHerbPosition,
                 (Action<MKUtil.Vector2>)MoveTo,
-                GraphDimensions,
                 NearestHerb,
                 this,
                 (Action)AskForTransition
-            },
+},
             onExitParameters: () => new object[] { SM }
         );
 
@@ -236,13 +234,13 @@ public class CarnMoveState : State
     public override BehaviourActions GetOnEnterBehaviours(params object[] parameters)
     {
         brain = parameters[0] as NeuralNetwork;
-        Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
+        Simulation simulation = parameters.Length > 1 ? parameters[1] as Simulation : null;
 
         positiveHalf = 0.5f;
         negativeHalf = -0.5f;
         previousDistance = float.PositiveInfinity;
 
-        sim?.SetBrainActive(brain, true);
+        simulation?.SetBrainActive(brain, true);
         return default;
     }
 
@@ -252,112 +250,126 @@ public class CarnMoveState : State
 
         float[] outputs = parameters[0] as float[];
         Vector2 position = (Vector2)parameters[1];
-        Vector2 nearHerbPos = (Vector2)parameters[2];
-        var onMove = parameters[3] as Action<Vector2>;
-        Vector2 mapSize = (Vector2)parameters[4];
-        Herbivore herb = parameters[5] as Herbivore;
-        Carnivore carn = parameters.Length > 6 ? parameters[6] as Carnivore : null;
-        Action askForTransition = parameters.Length > 7 ? parameters[7] as Action : null;
+        Vector2 nearestHerbPosition = (Vector2)parameters[2];
+        Action<MKUtil.Vector2> onMove = parameters[3] as Action<MKUtil.Vector2>;
+        Herbivore herbivore = parameters[4] as Herbivore;
+        Carnivore carnivore = parameters.Length > 5 ? parameters[5] as Carnivore : null;
+        Action askForTransition = parameters.Length > 6 ? parameters[6] as Action : null;
 
         behaviour.AddMultiThreadableBehaviour(0, () =>
         {
-            // If already on a dead herbivore, switch to eat state if carcass available
-            if (herb != null && position.x == nearHerbPos.x && position.y == nearHerbPos.y)
-            {
-                if (herb.CanBeEaten())
-                {
-                    askForTransition?.Invoke();
-                    return;
-                }
+            if (carnivore != null)
+                position = carnivore.position;
 
-                bool died = herb.ReceiveDamage();
-                brain.fitnessReward += 10f;
-
-                if (died)
-                {
-                    if (carn != null) carn.killsCount++; // lethal blow increments kill count
-                    if (herb.CanBeEaten())
-                        askForTransition?.Invoke();
-                }
+            if (TryHandleHerbContact(herbivore, carnivore, askForTransition))
                 return;
-            }
 
             if (previousDistance == float.PositiveInfinity)
-                previousDistance = MKMath.GetLinearDistanceFrom(position, nearHerbPos);
-
-            int movementPerTurn = 0;
-            if (outputs != null && outputs.Length > 0)
             {
-                if (outputs[0] > positiveHalf) movementPerTurn = 2;
-                else if (outputs[0] > 0) movementPerTurn = 1;
+                previousDistance = MKMath.GetLinearDistanceFrom(position, nearestHerbPosition);
             }
 
-            float aux = -1;
-            int auxResult = 0;
+            int movementPerTurn = 0;
+
+            if (outputs != null && outputs.Length > 0)
+            {
+                if (outputs[0] > positiveHalf)
+                    movementPerTurn = 2;
+                else if (outputs[0] > 0f)
+                    movementPerTurn = 1;
+            }
+
+            float highestDirectionOutput = -1f;
+            int directionIndex = 0;
+
             if (outputs != null)
             {
                 for (int i = 1; i < outputs.Length; i++)
                 {
-                    if (outputs[i] > aux)
+                    if (outputs[i] > highestDirectionOutput)
                     {
-                        aux = outputs[i];
-                        auxResult = i;
+                        highestDirectionOutput = outputs[i];
+                        directionIndex = i;
                     }
                 }
             }
 
-            Vector2 dir = moveUtil.GetDirOnOutput(auxResult);
-
-            int minX = 0;
-            int minY = 0;
-            int maxX = Math.Max(0, mapSize.x - 1);
-            int maxY = Math.Max(0, mapSize.y - 1);
+            Vector2 direction = moveUtil.GetDirOnOutput(directionIndex);
 
             for (int i = 0; i < movementPerTurn; i++)
             {
-                Vector2 newPos = new Vector2(position.x + dir.x, position.y + dir.y);
-                newPos.x = MKMath.Clamp(newPos.x, minX, maxX);
-                newPos.y = MKMath.Clamp(newPos.y, minY, maxY);
+                Vector2 previousPosition = position;
+                onMove?.Invoke(direction);
 
-                onMove?.Invoke(dir);
-                position = newPos;
+                if (carnivore == null)
+                    break;
 
-                if ((newPos.x == minX && dir.x < 0) || (newPos.x == maxX && dir.x > 0) ||
-                    (newPos.y == minY && dir.y < 0) || (newPos.y == maxY && dir.y > 0))
+                position = carnivore.position;
+
+                if (position.x == previousPosition.x &&
+                    position.y == previousPosition.y)
                 {
-   
-                    brain.fitnessReward -= 20.0f;
-                    brain.fitnessMultiplier -= 0.1f;
-                    if (brain.fitnessMultiplier < 0f) brain.fitnessMultiplier = 0f;
+                    brain.fitnessReward -= 20f;
+                    brain.fitnessMultiplier = Math.Max(
+                        0f,
+                        brain.fitnessMultiplier - 0.1f);
                     break;
                 }
 
-                float distanceFromHerb = MKMath.GetLinearDistanceFrom(newPos, nearHerbPos);
+                float distanceFromHerb =
+                    MKMath.GetLinearDistanceFrom(position, nearestHerbPosition);
                 float delta = previousDistance - distanceFromHerb;
 
                 if (delta > 0f)
                 {
-                    brain.fitnessReward += 10.0f;
-                    brain.fitnessMultiplier += 0.10f;
+                    brain.fitnessReward += 10f;
+                    brain.fitnessMultiplier += 0.1f;
                 }
                 else if (delta < 0f)
                 {
-                    brain.fitnessMultiplier -= 0.05f;
-                    if (brain.fitnessMultiplier < 0f) brain.fitnessMultiplier = 0f;
+                    brain.fitnessMultiplier = Math.Max(
+                        0f,
+                        brain.fitnessMultiplier - 0.05f);
                 }
 
                 previousDistance = distanceFromHerb;
 
-                
+                if (TryHandleHerbContact(herbivore, carnivore, askForTransition))
+                    break;
             }
         });
+
         return behaviour;
+    }
+
+    private bool TryHandleHerbContact(
+        Herbivore herbivore,
+        Carnivore carnivore,
+        Action askForTransition)
+    {
+        if (herbivore.CanBeEaten()){
+            askForTransition?.Invoke();
+            return true;
+        }
+
+        bool died = herbivore.ReceiveDamage();
+        brain.fitnessReward += 10f;
+
+        if (died)
+        {
+            carnivore.killsCount++;
+
+            if (herbivore.CanBeEaten())
+                askForTransition?.Invoke();
+        }
+
+        return true;
     }
 
     public override BehaviourActions GetOnExitBehaviours(params object[] parameters)
     {
-        Simulation sim = parameters.Length > 1 ? parameters[1] as Simulation : null;
-        sim?.SetBrainActive(brain, false);
+        Simulation simulation = parameters.Length > 1 ? parameters[1] as Simulation : null;
+        simulation?.SetBrainActive(brain, false);
         return default;
     }
 }

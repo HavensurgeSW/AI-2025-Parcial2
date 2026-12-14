@@ -18,7 +18,7 @@ namespace IA_Library_MK2.NN
 
         public NeuralData()
         {
-            eliteCount = 5;
+            eliteCount = 4;
             mutationChance = 0.2f;
             mutationRate = 0.4f;
         }

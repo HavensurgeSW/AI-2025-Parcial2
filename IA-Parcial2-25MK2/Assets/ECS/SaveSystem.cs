@@ -30,6 +30,13 @@ namespace MKFinal.Utils
         }
 
         [Serializable]
+        public class BrainListSaveData
+        {
+            public int Generation;
+            public List<BrainSaveData> Brains;
+        }
+
+        [Serializable]
         public class LayerWeights
         {
             public int FromCount;
@@ -41,21 +48,37 @@ namespace MKFinal.Utils
 
         public static void SaveToJson(string path, NeuralNetwork brain)
         {
-            if (string.IsNullOrWhiteSpace(path))
-                throw new ArgumentException("A file path is required.", nameof(path));
-
             if (brain == null)
                 throw new ArgumentNullException(nameof(brain));
 
-            BrainSaveData data = ToBrainSaveData(brain);
-            string fullPath = Path.GetFullPath(path);
-            string directory = Path.GetDirectoryName(fullPath);
+            WriteJson(path, ToBrainSaveData(brain));
+        }
 
-            if (!string.IsNullOrEmpty(directory))
-                Directory.CreateDirectory(directory);
+        public static void SaveToJson(string path, List<NeuralNetwork> brains)
+        {
+            SaveToJson(path, brains, 0);
+        }
 
-            string json = JsonConvert.SerializeObject(data, Formatting.Indented);
-            File.WriteAllText(fullPath, json);
+        public static void SaveToJson(string path, List<NeuralNetwork> brains, int generation)
+        {
+            if (brains == null)
+                throw new ArgumentNullException(nameof(brains));
+
+            BrainListSaveData data = new BrainListSaveData
+            {
+                Generation = generation,
+                Brains = new List<BrainSaveData>()
+            };
+
+            for (int i = 0; i < brains.Count; i++)
+            {
+                if (brains[i] == null)
+                    throw new ArgumentException($"Brain at index {i} is null.", nameof(brains));
+
+                data.Brains.Add(ToBrainSaveData(brains[i]));
+            }
+
+            WriteJson(path, data);
         }
 
         public static NeuralNetwork LoadFromJson(string path)
@@ -70,6 +93,38 @@ namespace MKFinal.Utils
                 throw new InvalidDataException("The JSON file did not contain brain data.");
 
             return ToNeuralNetwork(data);
+        }
+
+        public static List<NeuralNetwork> LoadNetworksFromJson(string path)
+        {
+            int ignoredGeneration;
+            return LoadNetworksFromJson(path, out ignoredGeneration);
+        }
+
+        public static List<NeuralNetwork> LoadNetworksFromJson(string path, out int generation)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                throw new ArgumentException("A file path is required.", nameof(path));
+
+            string json = File.ReadAllText(path);
+            BrainListSaveData data = JsonConvert.DeserializeObject<BrainListSaveData>(json);
+
+            if (data == null || data.Brains == null)
+                throw new InvalidDataException("The JSON file did not contain a brain list.");
+
+            generation = data.Generation;
+
+            List<NeuralNetwork> brains = new List<NeuralNetwork>();
+
+            foreach (BrainSaveData brainData in data.Brains)
+            {
+                if (brainData == null)
+                    throw new InvalidDataException("The brain list contains an empty entry.");
+
+                brains.Add(ToNeuralNetwork(brainData));
+            }
+
+            return brains;
         }
 
         public static BrainSaveData ToBrainSaveData(NeuralNetwork brain)
@@ -198,6 +253,21 @@ namespace MKFinal.Utils
             }
 
             return brain;
+        }
+
+        private static void WriteJson(string path, object data)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                throw new ArgumentException("A file path is required.", nameof(path));
+
+            string fullPath = Path.GetFullPath(path);
+            string directory = Path.GetDirectoryName(fullPath);
+
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
+            string json = JsonConvert.SerializeObject(data, Formatting.Indented);
+            File.WriteAllText(fullPath, json);
         }
     }
 }
