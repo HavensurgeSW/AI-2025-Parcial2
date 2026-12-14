@@ -28,6 +28,9 @@ public class Carnivore : AI_Agent
     public int eatenCount = 0;
     public int killsCount = 0; 
 
+    private Herbivore previousTarget;
+    private System.Numerics.Vector2 previousTargetPosition;
+
     public Carnivore(
         Simulation sm,
         Graph<MapNode> graph,
@@ -99,21 +102,12 @@ public class Carnivore : AI_Agent
 
     public override void ChooseNextState(float[] outputs)
     {
-        if (outputs == null) return;
-        if (outputs.Length >= 1 && outputs[0] > 0.0f)
-            fsm.Transition(Flags.OnTransitionMoveToEat);
-        else if (outputs.Length >= 2 && outputs[1] > 0.0f)
-            fsm.Transition(Flags.OnTransitionEat);
+        fsm.Transition(outputs[0] > 0f ? Flags.OnTransitionMoveToEat : Flags.OnTransitionEat);
     }
 
     public override void AskForTransition()
     {
-        if (stateBrain == null || stateBrain.outputs == null) return;
-        float[] outputs = stateBrain.outputs;
-        if (outputs[0] > 0.0f)
-            fsm.Transition(Flags.OnTransitionMoveToEat);
-        else if (outputs[0] < 0.0f)
-            fsm.Transition(Flags.OnTransitionEat);
+        fsm.Transition(stateBrain.outputs[0] > 0f ? Flags.OnTransitionMoveToEat : Flags.OnTransitionEat);
     }
 
     public override MKUtil.Vector2 GetNearestFoodPosition()
@@ -188,37 +182,40 @@ public class Carnivore : AI_Agent
         EatBrainUpdate();
     }
 
+    private void SetNormalizedTargetInputs(float[] inputs)
+    {
+        Vector2 dimensions = GraphDimensions;
+        float maxX = Math.Max(1f, dimensions.x - 1f);
+        float maxY = Math.Max(1f, dimensions.y - 1f);
+
+        inputs[0] = position.x / maxX;
+        inputs[1] = position.y / maxY;
+        inputs[2] = (NearestHerbPosition.x - position.x) / maxX;
+        inputs[3] = (NearestHerbPosition.y - position.y) / maxY;
+    }
+
     void StateBrainUpdate()
     {
         float[] stateInputs = new float[stateBrain.inputsCount];
-        for (int i = 0; i < stateInputs.Length; i++) stateInputs[i] = 0f;
-        stateInputs[0] = position.x;
-        stateInputs[1] = position.y;
-        stateInputs[2] = NearestHerbPosition.x;
-        stateInputs[3] = NearestHerbPosition.y;
-        stateInputs[4] = hasEaten ? 1 : -1;
+        SetNormalizedTargetInputs(stateInputs);
+
+        if (stateInputs.Length > 4)
+            stateInputs[4] = hasEaten ? 1f : -1f;
+
         stateBrain.inputs = stateInputs;
     }
 
     void MoveBrainUpdate()
     {
         float[] moveInputs = new float[moveBrain.inputsCount];
-        for (int i = 0; i < moveInputs.Length; i++) moveInputs[i] = 0f;
-        moveInputs[0] = position.x;
-        moveInputs[1] = position.y;
-        moveInputs[2] = NearestHerbPosition.x;
-        moveInputs[3] = NearestHerbPosition.y;
+        SetNormalizedTargetInputs(moveInputs);
         moveBrain.inputs = moveInputs;
     }
 
     void EatBrainUpdate()
     {
         float[] eatInputs = new float[eatBrain.inputsCount];
-        for (int i = 0; i < eatInputs.Length; i++) eatInputs[i] = 0f;
-        eatInputs[0] = position.x;
-        eatInputs[1] = position.y;
-        eatInputs[2] = NearestHerbPosition.x;
-        eatInputs[3] = NearestHerbPosition.y;
+        SetNormalizedTargetInputs(eatInputs);
         eatBrain.inputs = eatInputs;
     }
 }
@@ -230,6 +227,8 @@ public class CarnMoveState : State
     float negativeHalf;
     MoveUtil moveUtil = new MoveUtil();
     float previousDistance;
+    Herbivore previousTarget;
+    System.Numerics.Vector2 previousTargetPosition;
 
     public override BehaviourActions GetOnEnterBehaviours(params object[] parameters)
     {
@@ -239,6 +238,8 @@ public class CarnMoveState : State
         positiveHalf = 0.5f;
         negativeHalf = -0.5f;
         previousDistance = float.PositiveInfinity;
+        previousTarget = null;
+        previousTargetPosition = new System.Numerics.Vector2(0.0f, 0.0f);
 
         simulation?.SetBrainActive(brain, true);
         return default;
@@ -320,18 +321,7 @@ public class CarnMoveState : State
                     MKMath.GetLinearDistanceFrom(position, nearestHerbPosition);
                 float delta = previousDistance - distanceFromHerb;
 
-                if (delta > 0f)
-                {
-                    brain.fitnessReward += 10f;
-                    brain.fitnessMultiplier += 0.1f;
-                }
-                else if (delta < 0f)
-                {
-                    brain.fitnessMultiplier = Math.Max(
-                        0f,
-                        brain.fitnessMultiplier - 0.05f);
-                }
-
+                brain.fitnessReward += delta;
                 previousDistance = distanceFromHerb;
 
                 if (TryHandleHerbContact(herbivore, carnivore, askForTransition))
@@ -347,7 +337,16 @@ public class CarnMoveState : State
         Carnivore carnivore,
         Action askForTransition)
     {
-        if (herbivore.CanBeEaten()){
+        if (herbivore == null ||
+            carnivore == null ||
+            carnivore.position.x != herbivore.position.x ||
+            carnivore.position.y != herbivore.position.y)
+        {
+            return false;
+        }
+
+        if (herbivore.CanBeEaten())
+        {
             askForTransition?.Invoke();
             return true;
         }

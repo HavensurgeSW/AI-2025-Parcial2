@@ -39,6 +39,9 @@ namespace IA_Library_MK2
         public float averageHerbFitness = 0f;
         public float averageCarnFitness = 0f;
 
+        private const float CarnivoreKillFitnessBonus = 1000f;
+        private const float CarnivoreEatFitnessBonus = 2000f;
+
         private Dictionary<uint, NeuralNetwork> AIentities = new Dictionary<uint, NeuralNetwork>();
 
         // Freeze herbivore movement support
@@ -372,23 +375,20 @@ namespace IA_Library_MK2
                 var c = carnivores[i];
                 c.ApplyFitness();
 
-                float f =
-                    (c.stateBrain?.fitness ?? 0f) +
-                    (c.moveBrain?.fitness ?? 0f) +
-                    (c.eatBrain?.fitness ?? 0f);
+                float fitness = c.stateBrain.fitness;
+                fitness += c.killsCount * CarnivoreKillFitnessBonus;
+                fitness += c.eatenCount * CarnivoreEatFitnessBonus;
 
                 // Bonuses: kills and eatenCount
-                f += c.killsCount * 40f;
-                f += c.eatenCount * 60f;
                 if (c.hasEaten || c.eatenCount > 0) survivorCount++;
 
-                totalFitness += f;
+                totalFitness += fitness;
 
                 var flat = AgentGenome.ConcatWeights(c.stateBrain, c.moveBrain, c.eatBrain);
                 var ag = new AgentGenome(AgentGenome.Species.Carnivore, i, flat);
                 ag.Segments.AddRange(AgentGenome.DescribeSegments(c.stateBrain, c.moveBrain, c.eatBrain));
-                ag.Fitness = f;
-                ag.Compound.fitness = f;
+                ag.Fitness = fitness;
+                ag.Compound.fitness = fitness;
                 agents.Add(ag);
 
                 if (!(c.hasEaten || c.eatenCount > 0))

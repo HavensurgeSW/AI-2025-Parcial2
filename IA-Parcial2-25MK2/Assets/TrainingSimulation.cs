@@ -63,11 +63,11 @@ public class TrainingSimulation : MonoBehaviour
             new BrainModel(5, new int[] { 5, 5 }, 5, herbBias, herbP);
 
         BrainModel carnStateBrain =
-            new BrainModel(5, new int[] { }, 2, carnBias, carnP);
+            new BrainModel(5, new int[] { }, 1, carnBias, carnP);
         BrainModel carnMoveBrain =
             new BrainModel(4, new int[] { 3, 3 }, 5, carnBias, carnP);
         BrainModel carnEatBrain =
-            new BrainModel(5, new int[] { 2 }, 2, carnBias, carnP);
+            new BrainModel(4, new int[] { 2 }, 1, carnBias, carnP);
 
         List<BrainModel> herbModels = new List<BrainModel>
         {
