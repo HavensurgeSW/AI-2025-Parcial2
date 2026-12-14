@@ -45,12 +45,13 @@ namespace IA_Library_MK2
         private Dictionary<uint, NeuralNetwork> AIentities = new Dictionary<uint, NeuralNetwork>();
 
         // Freeze herbivore movement support
-        private readonly int herbivoreFreezeGenerations = 0; // freeze duration
-        private int herbivoreMovementFreezeUntilGen;          
+        private const int HerbivoreFreezeGenerations = 400;
+
         public bool IsHerbivoreMovementFrozen
         {
-            get { return currentGeneration <= herbivoreMovementFreezeUntilGen; }
+            get { return currentGeneration <= HerbivoreFreezeGenerations; }
         }
+
         public bool EpochPerEntity { get; set; } = true;
         //Herbivore stuff
         List<BrainModel> herbModel = new List<BrainModel>();
@@ -112,9 +113,6 @@ namespace IA_Library_MK2
             this.trainingOnly = trainingOnly;
             maxHerbivores = Math.Max(1, herbivoreCount);
             maxCarnCount = Math.Max(1, carnivoreCount);
-
-            herbivoreMovementFreezeUntilGen =
-                currentGeneration + Math.Max(0, herbivoreFreezeGenerations) - 1;
 
             if (herbModel != null && herbModel.Count >= 4)
             {
@@ -463,10 +461,17 @@ namespace IA_Library_MK2
             for (int i = 0; i < herbivores.Count; i++)
             {
                 Herbivore herb = herbivores[i];
-                herb.Reset(); // reset first
-                var spawn = RandomizePositionBetween(new MKUtil.Vector2(0, 0), new MKUtil.Vector2(worldWidth - 1, worldHeight-1));
-                herb.position.x = spawn.x;
-                herb.position.y = spawn.y;
+                herb.Reset();
+
+                if (!IsHerbivoreMovementFrozen)
+                {
+                    MKUtil.Vector2 spawn = RandomizePositionBetween(
+                        new MKUtil.Vector2(0, 0),
+                        new MKUtil.Vector2(worldWidth - 1, worldHeight - 1));
+
+                    herb.position.x = spawn.x;
+                    herb.position.y = spawn.y;
+                }
             }
 
 
@@ -475,7 +480,7 @@ namespace IA_Library_MK2
             {
                 Carnivore carn = carnivores[i];
                 carn.Reset(); // reset first
-                var spawn = RandomizePositionBetween(new MKUtil.Vector2(0, topMinY), new MKUtil.Vector2(worldWidth - 1, worldHeight - 1));
+                Vector2 spawn = RandomizePositionBetween(new MKUtil.Vector2(0, 0), new MKUtil.Vector2(worldWidth - 1, worldHeight - 1));
                 carn.position.x = spawn.x;
                 carn.position.y = spawn.y;
             }
@@ -765,7 +770,7 @@ namespace IA_Library_MK2
                     carnModel[2].CreateBrain());
 
                 MKUtil.Vector2 spawn = RandomizePositionBetween(
-                    new MKUtil.Vector2(0, topMinY),
+                    new MKUtil.Vector2(0, 0),
                     new MKUtil.Vector2(worldWidth - 1, topMaxY));
 
                 newCarnivore.position.x = spawn.x;
@@ -1067,7 +1072,8 @@ namespace IA_Library_MK2
 
             foreach (Herbivore current in herbivores)
             {
-                current.Update(deltaTime);
+                if (!IsHerbivoreMovementFrozen)
+                    current.Update(deltaTime);
             }
 
             foreach (Carnivore current in carnivores)

@@ -1185,8 +1185,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   maxTurnsPerGeneration: 60
-  herbivorePopulation: 20
-  lionPopulation: 1
+  herbivorePopulation: 40
+  lionPopulation: 15
   simulationStepsPerFrame: 1
   logEveryGenerations: 1000
   cube: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
@@ -1205,6 +1205,7 @@ MonoBehaviour:
   generationText: {fileID: 759076724}
   turnText: {fileID: 1324978364}
   cellSize: 1
+  herbivoreMovementFreezeGenerations: 0
 --- !u!4 &1769912713
 Transform:
   m_ObjectHideFlags: 0

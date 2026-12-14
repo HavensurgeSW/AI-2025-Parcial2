@@ -10,8 +10,8 @@ using UnityEngine;
 public class TrainingSimulation : MonoBehaviour
 {
     [SerializeField, Min(1)] private int maxTurnsPerGeneration = 50;
-    [SerializeField, Min(1)] private int herbivorePopulation = 20;
-    [SerializeField, Min(1)] private int lionPopulation = 5;
+    [SerializeField, Min(1)] private int herbivorePopulation = 1;
+    [SerializeField, Min(1)] private int lionPopulation = 30;
     [SerializeField, Min(1)] private int simulationStepsPerFrame = 10;
     [SerializeField, Min(1)] private int logEveryGenerations = 10;
 
@@ -41,6 +41,8 @@ public class TrainingSimulation : MonoBehaviour
     private bool isRunning = true;
     private int lastLoggedGeneration;
     private bool savedGeneration500;
+
+    [SerializeField, Min(0)] private int herbivoreMovementFreezeGenerations = 0;
 
     private void Awake()
     {
@@ -91,7 +93,8 @@ public class TrainingSimulation : MonoBehaviour
             carnModels,
             trainingOnly: true,
             herbivoreCount: herbivorePopulation,
-            carnivoreCount: lionPopulation);
+            carnivoreCount: lionPopulation
+            );
 
         lastLoggedGeneration = simulation.currentGeneration;
     }
@@ -108,10 +111,11 @@ public class TrainingSimulation : MonoBehaviour
         {
             simulation.UpdateSimulation(MKFinal.Utils.Time.deltaTime);
 
-            if (!savedGeneration500 && simulation.currentGeneration > 150)
+            if (!savedGeneration500 && simulation.currentGeneration > 500)
             {
                 savedGeneration500 = true;
                 SaveHerbivoreBrains();
+                SaveCarnivoreBrains();
             }
         }
 
@@ -284,6 +288,38 @@ public class TrainingSimulation : MonoBehaviour
         catch (System.Exception exception)
         {
             Debug.LogError($"Failed to save brains: {exception.Message}");
+        }
+    }
+
+    public void SaveCarnivoreBrains()
+    {
+
+        string savePath = System.IO.Path.Combine(
+            Application.dataPath,
+            "Resources",
+            "carnivore-brain-generation-500.json");
+
+        try
+        {
+            List<NeuralNetwork> carnivoreBrains = new List<NeuralNetwork>();
+
+            foreach (Carnivore carnivore in simulation.carnivores)
+            {
+                carnivoreBrains.Add(carnivore.stateBrain);
+                carnivoreBrains.Add(carnivore.moveBrain);
+                carnivoreBrains.Add(carnivore.eatBrain);
+            }
+
+            SaveSystem.SaveToJson(
+                savePath,
+                carnivoreBrains,
+                simulation.currentGeneration);
+
+            Debug.Log($"Saved carnivore brains to: {savePath}");
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError($"Failed to save carnivore brains: {exception.Message}");
         }
     }
 

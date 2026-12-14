@@ -29,8 +29,7 @@ public class Carnivore : AI_Agent
     public int killsCount = 0; 
 
     private Herbivore previousTarget;
-    private System.Numerics.Vector2 previousTargetPosition;
-
+    private Vector2 previousTargetPosition;
     public Carnivore(
         Simulation sm,
         Graph<MapNode> graph,
@@ -228,7 +227,10 @@ public class CarnMoveState : State
     MoveUtil moveUtil = new MoveUtil();
     float previousDistance;
     Herbivore previousTarget;
-    System.Numerics.Vector2 previousTargetPosition;
+    Vector2 previousTargetPosition;
+
+    private const float CarnivoreProgressRewardScale = 0.25f;
+    private const float MaxCarnivoreProgressReward = 0.25f;
 
     public override BehaviourActions GetOnEnterBehaviours(params object[] parameters)
     {
@@ -239,7 +241,7 @@ public class CarnMoveState : State
         negativeHalf = -0.5f;
         previousDistance = float.PositiveInfinity;
         previousTarget = null;
-        previousTargetPosition = new System.Numerics.Vector2(0.0f, 0.0f);
+        previousTargetPosition = new MKUtil.Vector2(0, 0);
 
         simulation?.SetBrainActive(brain, true);
         return default;
@@ -265,9 +267,28 @@ public class CarnMoveState : State
             if (TryHandleHerbContact(herbivore, carnivore, askForTransition))
                 return;
 
-            if (previousDistance == float.PositiveInfinity)
+            if (herbivore != null)
             {
-                previousDistance = MKMath.GetLinearDistanceFrom(position, nearestHerbPosition);
+                bool targetChanged = !object.ReferenceEquals(previousTarget, herbivore);
+                bool targetMoved =
+                    previousTargetPosition.x != nearestHerbPosition.x ||
+                    previousTargetPosition.y != nearestHerbPosition.y;
+
+                if (targetChanged ||
+                    targetMoved ||
+                    previousDistance == float.PositiveInfinity)
+                {
+                    previousDistance =
+                        MKMath.GetLinearDistanceFrom(position, nearestHerbPosition);
+                }
+
+                previousTarget = herbivore;
+                previousTargetPosition = nearestHerbPosition;
+            }
+            else
+            {
+                previousTarget = null;
+                previousDistance = float.PositiveInfinity;
             }
 
             int movementPerTurn = 0;
@@ -317,12 +338,20 @@ public class CarnMoveState : State
                     break;
                 }
 
-                float distanceFromHerb =
-                    MKMath.GetLinearDistanceFrom(position, nearestHerbPosition);
-                float delta = previousDistance - distanceFromHerb;
+                if (herbivore != null)
+                {
+                    float distanceFromHerb =
+                        MKMath.GetLinearDistanceFrom(position, nearestHerbPosition);
+                    float delta = previousDistance - distanceFromHerb;
 
-                brain.fitnessReward += delta;
-                previousDistance = distanceFromHerb;
+                    float progressReward = delta * CarnivoreProgressRewardScale;
+                    progressReward = Math.Max(
+                        -MaxCarnivoreProgressReward,
+                        Math.Min(MaxCarnivoreProgressReward, progressReward));
+
+                    brain.fitnessReward += progressReward;
+                    previousDistance = distanceFromHerb;
+                }
 
                 if (TryHandleHerbContact(herbivore, carnivore, askForTransition))
                     break;
