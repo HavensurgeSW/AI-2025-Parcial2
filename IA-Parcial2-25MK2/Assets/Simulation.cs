@@ -12,21 +12,22 @@ using MKFinal.Navigation.Graph;
 using MKFinal.Utils;
 using MKFinal.World;
 using MKFinal.Entities;
+using MKFinal.NN;
 using VoronoiCoordinate = MKFinal.Utils.Utils.Vector2Int;
 
 namespace IA_Library_MK2
 {
     public class Simulation
     {
-        public Graph<MapNode> graph;        
+        public Graph<MapNode> graph;
 
         private const int WoodAmountPerNode = 100;
         private const int FoodAmountPerLake = 100;
         private const int GoldAmountPerNode = 100;
         private const int GoldMineCount = 30;
-        private int maxWoodNodes = 1;
+        private int maxWoodNodes = 45;
 
-        GeneticAlgorithm GenAl =  new GeneticAlgorithm(6, 0.1f, 0.5f);
+        GeneticAlgorithm GenAl = new GeneticAlgorithm(6, 0.1f, 0.5f);
         private bool trainingOnly;
         private int maxHerbivores = 40;
         private int maxCarnCount = 15;
@@ -41,6 +42,9 @@ namespace IA_Library_MK2
 
         private const float CarnivoreKillFitnessBonus = 1000f;
         private const float CarnivoreEatFitnessBonus = 2000f;
+
+        private float bestHerbAverageFitness = float.NegativeInfinity;
+        private float bestCarnAverageFitness = float.NegativeInfinity;
 
         private Dictionary<uint, NeuralNetwork> AIentities = new Dictionary<uint, NeuralNetwork>();
 
@@ -233,7 +237,8 @@ namespace IA_Library_MK2
 
         private void Epoch()
         {
-            foreach (NeuralData DNA in epochData) {
+            foreach (NeuralData DNA in epochData)
+            {
                 if (DNA != null)
                     DNA.generationCount = currentGeneration;
             }
@@ -260,7 +265,7 @@ namespace IA_Library_MK2
             {
                 Herbivore h = herbivores[i];
                 h.ApplyFitness();
-                
+
                 float f =
                     (h.stateBrain?.fitness ?? 0f) +
                     (h.moveFoodBrain?.fitness ?? 0f) +
@@ -295,6 +300,13 @@ namespace IA_Library_MK2
 
             survivingHerbs = survivorIndices.Count;
             averageHerbFitness = herbivores.Count < 1 ? 0f : totalFitness / herbivores.Count;
+
+            if (ShouldGrowTopology(herbStateBrainData, averageHerbFitness,
+                ref bestHerbAverageFitness) &&TryGrowBrainCollection(herbMoveBrain, 0))
+            {
+                RebuildHerbivoreAgentGenomes(agents);
+                herbStateBrainData.generationStalled = 0;
+            }
 
             bool extinct = (survivorIndices.Count <= 1);
 
@@ -347,7 +359,7 @@ namespace IA_Library_MK2
                 if (herbEatBrainData != null) herbEatBrainData.lastGenome = expanded;
                 if (herbEscapeBrainData != null) herbEscapeBrainData.lastGenome = expanded;
 
-  
+
                 h.SetBrain(expanded[i], h.stateBrain);
                 h.SetBrain(expanded[i], h.moveFoodBrain);
                 h.SetBrain(expanded[i], h.eatBrain);
@@ -398,6 +410,13 @@ namespace IA_Library_MK2
             }
 
             averageCarnFitness = carnivores.Count == 0 ? 0f : totalFitness / carnivores.Count;
+
+            if (ShouldGrowTopology(carnStateBrainData, averageCarnFitness,
+                ref bestCarnAverageFitness) &&TryGrowBrainCollection(carnMoveBrain, 0))
+            {
+                RebuildCarnivoreAgentGenomes(agents);
+                carnStateBrainData.generationStalled = 0;
+            }
             bool extinct = (survivorCount <= 1);
 
             var nd = carnStateBrainData;
@@ -411,7 +430,7 @@ namespace IA_Library_MK2
                 mutRate = Math.Min(1f, mutRate * 2f + 0.1f);
             }
 
-            var ga = new GeneticAlgorithm(elite, mutChance, mutRate);
+            GeneticAlgorithm ga = new GeneticAlgorithm(elite, mutChance, mutRate);
             var parents = agents.Select(a => a.Compound).ToArray();
             var offspring = ga.Epoch(parents);
 
@@ -503,7 +522,7 @@ namespace IA_Library_MK2
                               + (h.stateBrain?.fitness ?? 0f);
 
 
-                if (h.hasEaten|| (h.lives>0)) //|| h.lives > 00&&h.position.y<36&&h.position.y>12
+                if (h.hasEaten || (h.lives > 0)) //|| h.lives > 00&&h.position.y<36&&h.position.y>12
                 {
                     regenIndices.Add(i);
                 }
@@ -583,7 +602,7 @@ namespace IA_Library_MK2
         {
             int count = 0;
             float totalFitness = 0f;
-            
+
             foreach (Carnivore current in carnivores)
             {
                 current.ApplyFitness();
@@ -605,16 +624,18 @@ namespace IA_Library_MK2
             bool isGenerationDead = (count <= 1);
             averageCarnFitness = carnivores.Count == 0 ? 0f : totalFitness / carnivores.Count;
 
-  
+
             EpochSingleCarnivores(carnStateBrain, isGenerationDead, carnStateBrainData);
             EpochSingleCarnivores(carnMoveBrain, isGenerationDead, carnMoveBrainData);
             EpochSingleCarnivores(carnEatBrain, isGenerationDead, carnEatBrainData);
         }
 
-        void EpochSingle(List<NeuralNetwork> brains, bool exctinct, NeuralData brainData) {
+        void EpochSingle(List<NeuralNetwork> brains, bool exctinct, NeuralData brainData)
+        {
             if (brains == null || brains.Count == 0) return;
 
-            if (exctinct) {
+            if (exctinct)
+            {
                 Genome[] prevGenomes = GeneticAlgorithm.GetGenomes(brains);
                 if (brainData != null) brainData.lastGenome = prevGenomes;
 
@@ -630,12 +651,15 @@ namespace IA_Library_MK2
                 Genome[] newGenomes = ga.Epoch(prevGenomes);
                 if (brainData != null) brainData.lastGenome = newGenomes;
 
-                for (int i = 0; i < brains.Count && i < newGenomes.Length; i++) {
+                for (int i = 0; i < brains.Count && i < newGenomes.Length; i++)
+                {
                     brains[i].SetWeights(newGenomes[i].genome);
                     if (i < herbivores.Count)
                         herbivores[i].SetBrain(newGenomes[i], brains[i]);
                 }
-            } else {
+            }
+            else
+            {
                 // Run GA over the entire population so improvements propagate to all agents.
                 GeneticAlgorithm ga = (brainData != null)
                     ? new GeneticAlgorithm(brainData.eliteCount, brainData.mutationChance, brainData.mutationRate)
@@ -644,7 +668,8 @@ namespace IA_Library_MK2
                 Genome[] newGenomes = ga.Epoch(GeneticAlgorithm.GetGenomes(brains));
                 if (brainData != null) brainData.lastGenome = newGenomes;
 
-                for (int i = 0; i < brains.Count && i < newGenomes.Length; i++) {
+                for (int i = 0; i < brains.Count && i < newGenomes.Length; i++)
+                {
                     brains[i].SetWeights(newGenomes[i].genome);
                     if (i < herbivores.Count)
                         herbivores[i].SetBrain(newGenomes[i], brains[i]);
@@ -653,7 +678,8 @@ namespace IA_Library_MK2
                 // Do NOT randomize the non-eaters here; let GA offspring replace them.
             }
 
-            foreach (KeyValuePair<uint, NeuralNetwork> e in AIentities) {
+            foreach (KeyValuePair<uint, NeuralNetwork> e in AIentities)
+            {
                 ECSManager.GetComponent<InputLayerComponent>(e.Key).layer = e.Value.GetInputLayer();
                 ECSManager.GetComponent<HiddenLayerComponent>(e.Key).hiddenLayers = e.Value.GetHiddenLayers();
                 ECSManager.GetComponent<OutputLayerComponent>(e.Key).layer = e.Value.GetOutputLayer();
@@ -666,32 +692,32 @@ namespace IA_Library_MK2
 
             if (exctinct)
             {
-               
-                    Genome[] prevGenomes = GeneticAlgorithm.GetGenomes(brains);
-                    if (brainData != null) brainData.lastGenome = prevGenomes;
 
-                    //SaveContigencyData(currentGeneration);
+                Genome[] prevGenomes = GeneticAlgorithm.GetGenomes(brains);
+                if (brainData != null) brainData.lastGenome = prevGenomes;
 
-                    int elite = brainData != null ? brainData.eliteCount : 6;
-                    double increasedMutationChance = brainData != null
-                        ? Math.Min(1.0, brainData.mutationChance * 2.0 + 0.1)
-                        : 0.25;
-                    double increasedMutationRate = brainData != null
-                        ? Math.Min(1.0, brainData.mutationRate * 2.0 + 0.1)
-                        : 0.6;
+                //SaveContigencyData(currentGeneration);
 
-                    GeneticAlgorithm ga = new GeneticAlgorithm(elite, (float)increasedMutationChance, (float)increasedMutationRate);
+                int elite = brainData != null ? brainData.eliteCount : 6;
+                double increasedMutationChance = brainData != null
+                    ? Math.Min(1.0, brainData.mutationChance * 2.0 + 0.1)
+                    : 0.25;
+                double increasedMutationRate = brainData != null
+                    ? Math.Min(1.0, brainData.mutationRate * 2.0 + 0.1)
+                    : 0.6;
 
-                    Genome[] newGenomes = ga.Epoch(prevGenomes);
-                    if (brainData != null) brainData.lastGenome = newGenomes;
+                GeneticAlgorithm ga = new GeneticAlgorithm(elite, (float)increasedMutationChance, (float)increasedMutationRate);
 
-                    for (int i = 0; i < brains.Count && i < newGenomes.Length; i++)
-                    {
-                        brains[i].SetWeights(newGenomes[i].genome);
-                        if (i < carnivores.Count)
-                            carnivores[i].SetBrain(newGenomes[i], brains[i]);
-                    }
-                 
+                Genome[] newGenomes = ga.Epoch(prevGenomes);
+                if (brainData != null) brainData.lastGenome = newGenomes;
+
+                for (int i = 0; i < brains.Count && i < newGenomes.Length; i++)
+                {
+                    brains[i].SetWeights(newGenomes[i].genome);
+                    if (i < carnivores.Count)
+                        carnivores[i].SetBrain(newGenomes[i], brains[i]);
+                }
+
 
 
             }
@@ -746,7 +772,7 @@ namespace IA_Library_MK2
 
                 MKUtil.Vector2 spawn = RandomizePositionBetween(
                     new MKUtil.Vector2(0, 0),
-                    new MKUtil.Vector2(worldWidth - 1, worldHeight-1));               
+                    new MKUtil.Vector2(worldWidth - 1, worldHeight - 1));
 
                 newHerbivore.position.x = spawn.x;
                 newHerbivore.position.y = spawn.y;
@@ -1019,7 +1045,7 @@ namespace IA_Library_MK2
                 CreateEntity(carnivores[i].moveBrain);
                 CreateEntity(carnivores[i].eatBrain);
             }
-            
+
         }
         private void CreateEntity(NeuralNetwork brain)
         {
@@ -1058,7 +1084,7 @@ namespace IA_Library_MK2
             foreach (KeyValuePair<uint, NeuralNetwork> entity in AIentities)
             {
                 InputComponent inputComponent = ECSManager.GetComponent<InputComponent>(entity.Key);
-                inputComponent.inputs = entity.Value.inputs;              
+                inputComponent.inputs = entity.Value.inputs;
 
             }
         }
@@ -1090,7 +1116,7 @@ namespace IA_Library_MK2
                 current.SettingBrainUpdate(deltaTime);
             }
             foreach (Carnivore current in carnivores)
-            {       
+            {
                 current.SettingBrainUpdate(deltaTime);
             }
 
@@ -1213,7 +1239,7 @@ namespace IA_Library_MK2
                 new System.Numerics.Vector2(position.x, position.y));
 
             ResourceNode resource = node?.ResourceNode;
-            return resource != null && resource.Kind == ResourceKind.Wood && resource.IsDepleted ? resource: null;
+            return resource != null && resource.Kind == ResourceKind.Wood && resource.IsDepleted ? resource : null;
         }
 
         private MapNode GetNearestWoodResourceMapNode(MKUtil.Vector2 position)
@@ -1248,7 +1274,7 @@ namespace IA_Library_MK2
 
         private void CreateTownCenters()
         {
-            TownCenter town1 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(27,12)), graph);
+            TownCenter town1 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(27, 12)), graph);
             TownCenter town2 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(82, 52)), graph);
             TownCenter town3 = new TownCenter(graph.GetNodeAt(new System.Numerics.Vector2(22, 82)), graph);
             townCenters.Add(town1);
@@ -1343,12 +1369,12 @@ namespace IA_Library_MK2
         private void ComputeVoronoi()
         {
             System.Numerics.Vector2 dimensions = graph.GetGraphDimensions();
-            VoronoiCoordinate mapSize = new VoronoiCoordinate((int)dimensions.X,(int)dimensions.Y);
+            VoronoiCoordinate mapSize = new VoronoiCoordinate((int)dimensions.X, (int)dimensions.Y);
 
-            foodVoronoi = Voronoi.ComputeNearestLookupBruteForce(graph,GetResourceSites(ResourceKind.Food, false),mapSize,true);
-            goldVoronoi = Voronoi.ComputeNearestLookupBruteForce(graph,GetResourceSites(ResourceKind.Gold, false),mapSize,true);
-            woodVoronoi = Voronoi.ComputeNearestLookupBruteForce(graph,GetResourceSites(ResourceKind.Wood, false),mapSize,true);
-            depletedWoodVoronoi = Voronoi.ComputeNearestLookupBruteForce(graph,GetResourceSites(ResourceKind.Wood, true),mapSize,true);
+            foodVoronoi = Voronoi.ComputeNearestLookupBruteForce(graph, GetResourceSites(ResourceKind.Food, false), mapSize, true);
+            goldVoronoi = Voronoi.ComputeNearestLookupBruteForce(graph, GetResourceSites(ResourceKind.Gold, false), mapSize, true);
+            woodVoronoi = Voronoi.ComputeNearestLookupBruteForce(graph, GetResourceSites(ResourceKind.Wood, false), mapSize, true);
+            depletedWoodVoronoi = Voronoi.ComputeNearestLookupBruteForce(graph, GetResourceSites(ResourceKind.Wood, true), mapSize, true);
 
             List<VoronoiCoordinate> refugeSites = townCenters
                 .Where(townCenter => townCenter.Location != null)
@@ -1535,6 +1561,33 @@ namespace IA_Library_MK2
             }
         }
 
+        public void LoadCarnivoreBrains(List<NeuralNetwork> loadedBrains)
+        {
+            int expectedCount = carnivores.Count * 3;
+            if (loadedBrains.Count != expectedCount)
+                throw new ArgumentException(
+                    $"Expected {expectedCount} carnivore brains but received {loadedBrains.Count}.",
+                    nameof(loadedBrains));
+            for (int i = 0; i < carnivores.Count; i++)
+            {
+                Carnivore carnivore = carnivores[i];
+                int brainIndex = i * 3;
+                ValidateCompatibleBrain(carnivore.stateBrain, loadedBrains[brainIndex]);
+                ValidateCompatibleBrain(carnivore.moveBrain, loadedBrains[brainIndex + 1]);
+                ValidateCompatibleBrain(carnivore.eatBrain, loadedBrains[brainIndex + 2]);
+            }
+            for (int i = 0; i < carnivores.Count; i++)
+            {
+                Carnivore carnivore = carnivores[i];
+                int brainIndex = i * 3;
+                ReplaceBrainInEcs(carnivore.stateBrain, loadedBrains[brainIndex]);
+                carnivore.stateBrain = loadedBrains[brainIndex];
+                ReplaceBrainInEcs(carnivore.moveBrain, loadedBrains[brainIndex + 1]);
+                carnivore.moveBrain = loadedBrains[brainIndex + 1];
+                ReplaceBrainInEcs(carnivore.eatBrain, loadedBrains[brainIndex + 2]);
+                carnivore.eatBrain = loadedBrains[brainIndex + 2];
+            }
+        }
         public void LoadHerbivoreBrains(List<NeuralNetwork> loadedBrains)
         {
             if (loadedBrains == null)
@@ -1632,6 +1685,123 @@ namespace IA_Library_MK2
             ECSManager.GetComponent<SigmoidComponent>(entityId).sigmoid = newBrain.p;
 
             AIentities[entityId] = newBrain;
+        }
+
+        private static bool ShouldGrowTopology(
+    NeuralData data,
+    float averageFitness,
+    ref float bestAverageFitness)
+        {
+            if (data == null ||
+                float.IsNaN(averageFitness) ||
+                float.IsInfinity(averageFitness))
+            {
+                return false;
+            }
+
+            if (float.IsNegativeInfinity(bestAverageFitness))
+            {
+                bestAverageFitness = averageFitness;
+                data.generationStalled = 0;
+                return false;
+            }
+
+            float improvementThreshold = Math.Max(
+                0.01f,
+                Math.Abs(bestAverageFitness) * 0.01f);
+
+            if (averageFitness > bestAverageFitness + improvementThreshold)
+            {
+                bestAverageFitness = averageFitness;
+                data.generationStalled = 0;
+                return false;
+            }
+
+            if (data.generationStalled < data.maxStalledGenerationsUntilEvolve)
+                data.generationStalled++;
+
+            return data.generationStalled >= data.maxStalledGenerationsUntilEvolve;
+        }
+
+        private static bool TryGrowBrainCollection(
+            List<NeuralNetwork> brains,
+            int hiddenLayerIndex)
+        {
+            if (brains == null || brains.Count == 0)
+                return false;
+
+            foreach (NeuralNetwork brain in brains)
+            {
+                if (brain == null || brain.layers == null)
+                    return false;
+
+                NeuralNetwork validationCopy = new NeuralNetwork(brain);
+
+                if (!GeneticMutation.TryAddNeuronToHiddenLayer(
+                        validationCopy,
+                        hiddenLayerIndex))
+                {
+                    return false;
+                }
+            }
+
+            foreach (NeuralNetwork brain in brains)
+            {
+                if (!GeneticMutation.TryAddNeuronToHiddenLayer(
+                        brain,
+                        hiddenLayerIndex))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private void RebuildHerbivoreAgentGenomes(List<AgentGenome> agents)
+        {
+            for (int i = 0; i < agents.Count; i++)
+            {
+                AgentGenome agent = agents[i];
+                Herbivore herbivore = herbivores[i];
+
+                Genome genome = new Genome(AgentGenome.ConcatWeights(
+                    herbivore.stateBrain,
+                    herbivore.moveFoodBrain,
+                    herbivore.eatBrain,
+                    herbivore.moveToEscapeBrain));
+
+                genome.fitness = agent.Fitness;
+                agent.Compound = genome;
+                agent.Segments.Clear();
+                agent.Segments.AddRange(AgentGenome.DescribeSegments(
+                    herbivore.stateBrain,
+                    herbivore.moveFoodBrain,
+                    herbivore.eatBrain,
+                    herbivore.moveToEscapeBrain));
+            }
+        }
+
+        private void RebuildCarnivoreAgentGenomes(List<AgentGenome> agents)
+        {
+            for (int i = 0; i < agents.Count; i++)
+            {
+                AgentGenome agent = agents[i];
+                Carnivore carnivore = carnivores[i];
+
+                Genome genome = new Genome(AgentGenome.ConcatWeights(
+                    carnivore.stateBrain,
+                    carnivore.moveBrain,
+                    carnivore.eatBrain));
+
+                genome.fitness = agent.Fitness;
+                agent.Compound = genome;
+                agent.Segments.Clear();
+                agent.Segments.AddRange(AgentGenome.DescribeSegments(
+                    carnivore.stateBrain,
+                    carnivore.moveBrain,
+                    carnivore.eatBrain));
+            }
         }
     }
 }

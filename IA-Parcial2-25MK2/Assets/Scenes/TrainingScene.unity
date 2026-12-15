@@ -1188,7 +1188,7 @@ MonoBehaviour:
   herbivorePopulation: 40
   lionPopulation: 15
   simulationStepsPerFrame: 1
-  logEveryGenerations: 1000
+  logEveryGenerations: 50
   cube: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
   capsule: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
   plainsMaterial: {fileID: 2100000, guid: 6dfc77cecd0ee3445bd12290f811b46f, type: 2}

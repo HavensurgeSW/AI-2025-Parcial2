@@ -1,13 +1,14 @@
 using IA_Library_MK2;
+using IA_Library_MK2.ECS;
 using IA_Library_MK2.Entities;
 using IA_Library_MK2.NN;
-using IA_Library_MK2.ECS;
-using MKFinal.Navigation.Graph;
-using MKFinal.World;
 using MKFinal.Entities;
+using MKFinal.Navigation;
+using MKFinal.Navigation.Graph;
+using MKFinal.Utils;
+using MKFinal.World;
 using System.Collections.Generic;
 using UnityEngine;
-using MKFinal.Navigation;
 using VoronoiCoordinate = MKFinal.Utils.Utils.Vector2Int;
 
 
@@ -78,13 +79,13 @@ public class GameManager : MonoBehaviour
         graph = Graph<MapNode>.BuildProposedMap();
 
         herbStateBrain = new BrainModel(7, new int[] { }, 3, herbBias, 0.5f);
-        herbMoveBrain = new BrainModel(4, new int[] { 3, 3 }, 5, herbBias, herbP);
+        herbMoveBrain = new BrainModel(4, new int[] {8 }, 5, herbBias, herbP);
         herbEatBrain = new BrainModel(5, new int[] { 5, 5 }, 5, herbBias, herbP);
         herbEscapeBrain = new BrainModel(4, new int[] { 3, 3 }, 5, herbBias, herbP);
 
         carnStateBrain = new BrainModel(5, new int[] { }, 2, carnBias, carnP);
-        carnMoveBrain = new BrainModel(4, new int[] { 3, 3 }, 5, carnBias, carnP);
-        carnEatBrain = new BrainModel(5, new int[] { 2 }, 2, carnBias, carnP);
+        carnMoveBrain = new BrainModel(4, new int[] { 8 }, 5, carnBias, carnP);
+        carnEatBrain = new BrainModel(5, new int[] { 2 }, 1, carnBias, carnP);
 
         List<BrainModel> herbData = new List<BrainModel>
         {
@@ -108,13 +109,13 @@ public class GameManager : MonoBehaviour
     private void Update()
     {
         if (Input.GetKeyDown(KeyCode.Space))
-            simulation.UpdateSimulation(Time.deltaTime);
+            simulation.UpdateSimulation(MKFinal.Utils.Time.deltaTime);
 
         if (Input.GetKeyDown(KeyCode.R))
             run = !run;
 
         if (run)
-            simulation.UpdateSimulation(Time.deltaTime);
+            simulation.UpdateSimulation(MKFinal.Utils.Time.deltaTime);
 
         generationText.text = $"Generation: {simulation.currentGeneration}";
         turnText.text = $"Turn: {simulation.currentTurn}/{maxTurnsPerGen}";
@@ -291,20 +292,6 @@ public class GameManager : MonoBehaviour
         Graphics.DrawMeshNow(cube, matrix);
     }
 
-    private void DrawSphere(Vector3 position, Material material, float radius)
-    {
-        if (material == null || sphere == null)
-            return;
-
-        material.SetPass(0);
-        Matrix4x4 matrix = Matrix4x4.TRS(
-            position,
-            Quaternion.identity,
-            new Vector3(radius, radius, radius));
-
-        Graphics.DrawMeshNow(sphere, matrix);
-    }
-
     private void DrawCapsule(Vector3 position, Material material, Vector3 scale)
     {
         if (material == null || capsule == null)
@@ -317,17 +304,84 @@ public class GameManager : MonoBehaviour
 
     public void SaveGeneration()
     {
-        //simulation.SaveSimulationData(simulation.currentGeneration);  
+        if (simulation == null)
+        {
+            Debug.LogError("Cannot save brains before the simulation is initialized.");
+            return;
+        }
+
+        SaveHerbivoreBrains();
+        SaveCarnivoreBrains();
     }
 
     public void LoadGeneration()
     {
-        //simulation.LoadSimulationData();
+        if (simulation == null)
+        {
+            Debug.LogError("Cannot load brains before the simulation is initialized.");
+            return;
+        }
 
-        string filePath = System.IO.Path.Combine(
+        string herbivorePath = System.IO.Path.Combine(
             Application.dataPath,
             "Resources",
-            "TownResources.json");
+            "brain-generation-500.json");
+
+        string carnivorePath = System.IO.Path.Combine(
+            Application.dataPath,
+            "Resources",
+            "carnivore-brain-generation-500.json");
+
+        try
+        {
+            int herbivoreGeneration;
+            List<NeuralNetwork> herbivoreBrains =
+                SaveSystem.LoadNetworksFromJson(
+                    herbivorePath,
+                    out herbivoreGeneration);
+
+            int carnivoreGeneration;
+            List<NeuralNetwork> carnivoreBrains =
+                SaveSystem.LoadNetworksFromJson(
+                    carnivorePath,
+                    out carnivoreGeneration);
+
+            if (herbivoreGeneration != carnivoreGeneration)
+            {
+                throw new System.IO.InvalidDataException(
+                    "Herbivore and carnivore brain files are from different generations.");
+            }
+
+            int expectedHerbivoreBrains = simulation.herbivores.Count * 4;
+            if (herbivoreBrains.Count != expectedHerbivoreBrains)
+            {
+                throw new System.IO.InvalidDataException(
+                    $"Expected {expectedHerbivoreBrains} herbivore brains, " +
+                    $"but found {herbivoreBrains.Count}.");
+            }
+
+            int expectedCarnivoreBrains = simulation.carnivores.Count * 3;
+            if (carnivoreBrains.Count != expectedCarnivoreBrains)
+            {
+                throw new System.IO.InvalidDataException(
+                    $"Expected {expectedCarnivoreBrains} carnivore brains, " +
+                    $"but found {carnivoreBrains.Count}.");
+            }
+
+            simulation.LoadCarnivoreBrains(carnivoreBrains);
+            simulation.LoadHerbivoreBrains(herbivoreBrains);
+
+            simulation.currentGeneration = herbivoreGeneration;
+            simulation.currentTurn = 0;
+
+            Debug.Log(
+                $"Loaded herbivore and carnivore brains from generation " +
+                $"{herbivoreGeneration}.");
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError($"Failed to load brains: {exception.Message}");
+        }
     }
 
     private void UpdateTownCenterResourcesText()
@@ -601,6 +655,82 @@ public class GameManager : MonoBehaviour
         }
 
         return false;
+    }
+
+    public void SaveHerbivoreBrains()
+    {
+        if (simulation == null)
+        {
+            Debug.LogError("Cannot save brains before the simulation is initialized.");
+            return;
+        }
+
+        if (simulation.herbivores.Count == 0)
+        {
+            Debug.LogError("Could not save: there are no herbivores.");
+            return;
+        }
+
+        string savePath = System.IO.Path.Combine(
+            Application.dataPath,
+            "Resources",
+            "brain-generation-500.json");
+
+        try
+        {
+            List<NeuralNetwork> herbivoreBrains = new List<NeuralNetwork>();
+
+            foreach (Herbivore herbivore in simulation.herbivores)
+            {
+                herbivoreBrains.Add(herbivore.stateBrain);
+                herbivoreBrains.Add(herbivore.moveFoodBrain);
+                herbivoreBrains.Add(herbivore.eatBrain);
+                herbivoreBrains.Add(herbivore.moveToEscapeBrain);
+            }
+
+            SaveSystem.SaveToJson(
+                savePath,
+                herbivoreBrains,
+                simulation.currentGeneration);
+
+            Debug.Log($"Saved herbivore brains to: {savePath}");
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError($"Failed to save brains: {exception.Message}");
+        }
+    }
+
+    public void SaveCarnivoreBrains()
+    {
+
+        string savePath = System.IO.Path.Combine(
+            Application.dataPath,
+            "Resources",
+            "carnivore-brain-generation-500.json");
+
+        try
+        {
+            List<NeuralNetwork> carnivoreBrains = new List<NeuralNetwork>();
+
+            foreach (Carnivore carnivore in simulation.carnivores)
+            {
+                carnivoreBrains.Add(carnivore.stateBrain);
+                carnivoreBrains.Add(carnivore.moveBrain);
+                carnivoreBrains.Add(carnivore.eatBrain);
+            }
+
+            SaveSystem.SaveToJson(
+                savePath,
+                carnivoreBrains,
+                simulation.currentGeneration);
+
+            Debug.Log($"Saved carnivore brains to: {savePath}");
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError($"Failed to save carnivore brains: {exception.Message}");
+        }
     }
 }
 

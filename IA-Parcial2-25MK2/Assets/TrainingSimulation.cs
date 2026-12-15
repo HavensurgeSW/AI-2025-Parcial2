@@ -50,7 +50,7 @@ public class TrainingSimulation : MonoBehaviour
 
         graph = Graph<MapNode>.BuildPlainsMap();
 
-        float herbBias = 0f;
+        float herbBias = 1.0f;
         float herbP = 1f;
         float carnBias = 0f;
         float carnP = 1f;
@@ -58,7 +58,7 @@ public class TrainingSimulation : MonoBehaviour
         BrainModel herbStateBrain =
             new BrainModel(7, new int[] { }, 3, herbBias, 0.5f);
         BrainModel herbMoveBrain =
-            new BrainModel(4, new int[] { 3, 3 }, 5, herbBias, herbP);
+            new BrainModel(4, new int[] { 8 }, 5, herbBias, herbP);
         BrainModel herbEscapeBrain =
             new BrainModel(4, new int[] { 3, 3 }, 5, herbBias, herbP);
         BrainModel herbEatBrain =
@@ -67,7 +67,7 @@ public class TrainingSimulation : MonoBehaviour
         BrainModel carnStateBrain =
             new BrainModel(5, new int[] { }, 1, carnBias, carnP);
         BrainModel carnMoveBrain =
-            new BrainModel(4, new int[] { 3, 3 }, 5, carnBias, carnP);
+            new BrainModel(4, new int[] { 8 }, 5, carnBias, carnP);
         BrainModel carnEatBrain =
             new BrainModel(4, new int[] { 2 }, 1, carnBias, carnP);
 
@@ -234,6 +234,33 @@ public class TrainingSimulation : MonoBehaviour
                 SaveSystem.LoadNetworksFromJson(savePath, out loadedGeneration);
 
             simulation.LoadHerbivoreBrains(loadedBrains);
+            simulation.currentGeneration = loadedGeneration;
+            simulation.currentTurn = 0;
+            lastLoggedGeneration = loadedGeneration;
+            savedGeneration500 = true;
+
+            Debug.Log($"Loaded herbivore brains from generation {loadedGeneration}.");
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError($"Failed to load herbivore brains: {exception.Message}");
+        }
+    }
+
+    public void LoadCarnivoreBrains() 
+    {
+        string savePath = System.IO.Path.Combine(
+            Application.dataPath,
+            "Resources",
+            "brain-generation-500.json");
+
+        try
+        {
+            int loadedGeneration;
+            List<NeuralNetwork> loadedBrains =
+                SaveSystem.LoadNetworksFromJson(savePath, out loadedGeneration);
+
+            simulation.LoadCarnivoreBrains(loadedBrains);
             simulation.currentGeneration = loadedGeneration;
             simulation.currentTurn = 0;
             lastLoggedGeneration = loadedGeneration;
